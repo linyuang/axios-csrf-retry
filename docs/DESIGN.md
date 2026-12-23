@@ -1,5 +1,9 @@
 # 立意与立案：axios-csrf-retry
 
+> **SDD 提示**：需求唯一事实源为 [SPEC.md](./SPEC.md)（`FR-xx` / `OUT-xx` / `DEC-xx`）。
+> 本文件保留立意、架构与背景说明；行为规约条目以 SPEC.md 中的稳定 ID 为准，
+> 修改任何行为前请先按 `AGENTS.md` §2.5 完成需求溯源。
+
 ## 1. 立意（Why）
 
 前后端分离场景下，服务端常以「CSRF token + Cookie」校验写请求：token 过期或轮换后，服务端返回特定状态码与业务 message。若每个业务调用方各自处理「刷新 token → 重发原请求」，会造成逻辑重复、并发刷新竞态和死循环风险。
@@ -18,10 +22,10 @@
 
 ## 3. 非目标（Non-goals）
 
-- 不负责 Cookie / `withCredentials` 配置（由调用方在 axios 实例上设置）。
-- 不做 token 的本地持久化（localStorage / sessionStorage）。
-- 不接管除 CSRF 失效以外的通用网络重试（超时、5xx 等）。
-- 不支持 axios 0.x（仅 `axios ^1.x`）。
+- `OUT-01`：不负责 Cookie / `withCredentials` 配置（由调用方在 axios 实例上设置）。
+- `OUT-02`：不做 token 的本地持久化（localStorage / sessionStorage）。
+- `OUT-03`：不接管除 CSRF 失效以外的通用网络重试（超时、5xx 等）。
+- `OUT-04`：不支持 axios 0.x（仅 `axios ^1.x`）。
 
 ## 4. 公共 API 契约
 
@@ -49,21 +53,24 @@ export function getToken(): string | null;         // 读取全局最新 token
 export default createCsrfPlugin;
 ```
 
-## 5. 行为规约
+## 5. 行为规约（引用 SPEC.md 稳定 ID）
 
-1. **token 注入**：请求拦截器在持有 token 时写入 `tokenHeader`；调用方已显式设置该头时不覆盖。
-2. **token 接口豁免**：`csrfTokenApi` 自身的请求跳过注入与失效重试，避免递归。
-3. **首次获取**：无 token 时，请求拦截器不阻塞业务请求直接发出；仅当响应命中 CSRF 失效判定后，才 `GET csrfTokenApi` 获取 token 并处理重发。若应用启动时已调用 `setCsrfToken`，则不触发该次探测。
-4. **路径提取**：`tokenPath` 按 `.` 分段，在 `response.data` 上逐级取值；数字段作为数组下标或对象键；取不到字符串或空串视为刷新失败。
-5. **失效判定**：`error.response.status === csrfInvalidStatus` 且 `typeof error.response.data?.message === 'string'` 且包含 `csrfInvalidMessage`。
-6. **single-flight**：并发失效请求共享同一个刷新 Promise；刷新失败后清空缓存，允许后续请求再次刷新。
-7. **allowRetry=true**：刷新成功后以新 token 重发原请求；重发次数达到 `maxRetries`（默认 1）仍失效则拒绝，不再刷新重发。
-8. **allowRetry=false**：仍刷新 token 供后续请求使用，但当前失败请求原样 reject。
-9. **错误语义**：非 CSRF 错误、token 刷新失败、超出重试上限，一律以**原始错误** reject，不掩盖业务错误。
-10. **生命周期**：`eject()` 卸载请求/响应拦截器并注销实例、忽略在途刷新结果（不再重发）；对同一 axios 实例重复 `createCsrfPlugin` 时先卸载旧实例（幂等）。
-11. **请求头覆盖语义**：首次注入不覆盖调用方显式设置的同名头；重发时以刷新后的 token 覆盖旧 token 头（否则必然复用失效 token），且克隆 headers 不污染原始错误对象。
-12. **token 接口豁免归一化**：按 `baseURL + url` 去掉 query/hash 后比较，兼容带查询参数、绝对 URL 与 baseURL 组合。
-13. **入口配置校验**：`csrfTokenApi`、`csrfInvalidMessage` 为非空字符串，`csrfInvalidStatus` 为有限数字，`allowRetry` 为布尔，`tokenPath`/`tokenHeader` 为非空字符串，`maxRetries` 为非负安全整数；非法值抛出 `TypeError` 或 `RangeError`。
+以下条目与 [SPEC.md](./SPEC.md) §1 一一对应，仅供背景阅读；**以 SPEC.md 为唯一事实源**。
+
+1. `FR-01` **token 注入**：请求拦截器在持有 token 时写入 `tokenHeader`；调用方已显式设置该头时不覆盖。
+2. `FR-02` **token 接口豁免**：`csrfTokenApi` 自身的请求跳过注入与失效重试，避免递归。
+3. `FR-03` **首次获取**：无 token 时，请求拦截器不阻塞业务请求直接发出；仅当响应命中 CSRF 失效判定后，才 `GET csrfTokenApi` 获取 token 并处理重发。若应用启动时已调用 `setCsrfToken`，则不触发该次探测。
+4. `FR-04` **路径提取**：`tokenPath` 按 `.` 分段，在 `response.data` 上逐级取值；数字段作为数组下标或对象键；取不到字符串或空串视为刷新失败。
+5. `FR-05` **失效判定**：`error.response.status === csrfInvalidStatus` 且 `typeof error.response.data?.message === 'string'` 且包含 `csrfInvalidMessage`。
+6. `FR-06` **single-flight**：并发失效请求共享同一个刷新 Promise；刷新失败后清空缓存，允许后续请求再次刷新。
+7. `FR-07` **allowRetry=true**：刷新成功后以新 token 重发原请求；重发次数达到 `maxRetries`（默认 1）仍失效则拒绝，不再刷新重发。
+8. `FR-08` **allowRetry=false**：仍刷新 token 供后续请求使用，但当前失败请求原样 reject。
+9. `FR-09` **错误语义**：非 CSRF 错误、token 刷新失败、超出重试上限，一律以**原始错误** reject，不掩盖业务错误。
+10. `FR-10` **生命周期**：`eject()` 卸载请求/响应拦截器并注销实例、忽略在途刷新结果（不再重发）；对同一 axios 实例重复 `createCsrfPlugin` 时先卸载旧实例（幂等）。
+11. `FR-11` **请求头覆盖语义**：首次注入不覆盖调用方显式设置的同名头；重发时以刷新后的 token 覆盖旧 token 头（否则必然复用失效 token），且克隆 headers 不污染原始错误对象。
+12. `FR-12` **token 接口豁免归一化**：按 `baseURL + url` 去掉 query/hash 后比较，兼容带查询参数、绝对 URL 与 baseURL 组合。
+13. `FR-13` **入口配置校验**：`csrfTokenApi`、`csrfInvalidMessage` 为非空字符串，`csrfInvalidStatus` 为有限数字，`allowRetry` 为布尔，`tokenPath`/`tokenHeader` 为非空字符串，`maxRetries` 为非负安全整数；非法值抛出 `TypeError` 或 `RangeError`。
+14. `FR-14` **启动阶段 token 预设**：`setCsrfToken(token)` 在创建插件前或后调用均生效，并同步到所有活跃插件实例。
 
 ## 6. 架构与关键不变量
 
@@ -72,7 +79,8 @@ export default createCsrfPlugin;
 - 重试状态通过 config 上可枚举字符串键（`__csrfRetryCount` / `__csrfSkip`）传递：axios 1.x 全系列 `mergeConfig` 均保留 `Object.keys`，避免旧版（如 1.7.x）丢弃 Symbol 导致无限重发。
 - 测试使用 `axios.create({ adapter })` 自定义内存适配器，无真实网络依赖，可精确断言请求次数、头信息与错误对象。
 - **类型安全规约**：ESLint 启用 `@typescript-eslint/consistent-type-assertions: ['error', { assertionStyle: 'never' }]`，`src/` 与 `tests/` 全面禁用 `as` / `<T>` 断言；通过类型守卫（`isRecord`、`isAxiosError`、`asserts`）、`in` 窄化、泛型、显式类型标注和 `satisfies` 完成类型推导。仅负向运行时校验测试可用带说明的 `@ts-expect-error`。
-- **可读性与规则沉淀规约**：源码必须包含文件头概述、导出 API 的 JSDoc 与关键逻辑的「为什么」注释；用户后续每项可泛化的纠正/补充须总结进 `AGENTS.md` 开发规则并同步相关文档；Git 提交备注采用中英双语 `<type>(<scope>): <English> | <中文>`，不改写已推送历史。
+- **可读性与规则沉淀规约**：源码必须包含文件头概述、导出 API 的 JSDoc 与关键逻辑的「为什么」注释；用户后续每项可泛化的纠正/补充须总结进 `AGENTS.md` 开发规则并同步相关文档；Git 提交备注采用中英双语 `<type>(<scope>): <English> | <中文>`，不改写已推送历史；SDD 改造后提交备注需附 `[FR-xx][DEC-xx]` 标识。
+- **架构决策守护**：`DEC-01`…`DEC-09` 中每一项专门写法均在 `docs/ADR/` 有独立决策记录，禁止在未修订 SPEC/ADR 的情况下回退或「顺手优化」，详见 `SPEC.md` §3 与 `AGENTS.md` §2.5。
 
 ## 7. 迭代路线（TDD 循环）
 
