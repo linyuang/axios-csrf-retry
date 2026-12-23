@@ -74,6 +74,11 @@
 - 要做的：补充文件头流程说明、导出接口/函数 JSDoc 与关键逻辑「为什么」注释；在 `AGENTS.md` 新增 §2.2 代码注释规则与 §2.3 规则沉淀机制。
 - 验证：`npm run verify` 全绿，行为不变；提交 `docs: add readability comments and rule accumulation policy`。
 
+### 任务 12：Git 提交备注中英双语规范（用户补充）
+- 文件路径：`AGENTS.md`、`docs/DESIGN.md`
+- 要做的：在 `AGENTS.md` 新增 §2.4，规定 `<type>(<scope>): <English summary> | <中文摘要>` 与示例，明确不改写已推送历史；同步 §8 评审核对项与 `docs/DESIGN.md`。
+- 验证：本次提交即按新规范书写；提交 `docs: add Chinese commit message convention | 补充中文提交备注规范`。
+
 ## 阶段 2：文档、评审与收尾
 
 ### 任务 10：参与人文档与构建校验
