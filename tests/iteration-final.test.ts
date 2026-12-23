@@ -25,7 +25,9 @@ describe('TDD 迭代循环 10：终审 Minor 修复', () => {
 
   it('axios 非法时抛出 TypeError', async () => {
     const { createCsrfPlugin } = await freshPlugin();
-    expect(() => createCsrfPlugin({ ...baseOptions, axios: {} as never })).toThrow(TypeError);
+    const invalidAxios = {};
+    // @ts-expect-error 运行时校验非 axios 实例入参
+    expect(() => createCsrfPlugin({ ...baseOptions, axios: invalidAxios })).toThrow(TypeError);
   });
 
   it('并发刷新失败时每个请求 reject 各自的原始错误对象', async () => {
@@ -35,14 +37,14 @@ describe('TDD 迭代循环 10：终审 Minor 修复', () => {
     const { instance } = createMockInstance((config) => {
       if (config.url === '/csrf') throw makeResponseError(config, 500, 'Token service down');
       const error = makeResponseError(config, 403, 'CSRF invalid');
-      originalErrors.set(config.url as string, error);
+      originalErrors.set(config.url ?? '', error);
       throw error;
     });
     createCsrfPlugin({ ...baseOptions, axios: instance, allowRetry: true });
 
     const results = await Promise.allSettled([instance.get('/a'), instance.get('/b'), instance.get('/c')]);
     results.forEach((result, index) => {
-      const url = ['/a', '/b', '/c'][index];
+      const url = ['/a', '/b', '/c'][index] ?? '';
       expect(result.status).toBe('rejected');
       if (result.status === 'rejected') expect(result.reason).toBe(originalErrors.get(url));
     });

@@ -13,7 +13,8 @@ describe('TDD 循环 1：token 存储与 setCsrfToken', () => {
     expect(typeof setCsrfToken).toBe('function');
     expect(() => setCsrfToken('')).toThrow(TypeError);
     expect(() => setCsrfToken('   ')).toThrow(TypeError);
-    expect(() => setCsrfToken(123 as unknown as string)).toThrow(TypeError);
+    // @ts-expect-error 运行时校验非字符串入参
+    expect(() => setCsrfToken(123)).toThrow(TypeError);
   });
 
   it('创建插件前调用 setCsrfToken 时，插件初始 token 生效', async () => {

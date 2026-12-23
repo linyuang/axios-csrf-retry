@@ -71,6 +71,7 @@ export default createCsrfPlugin;
 - 模块级 `globalToken` + `activeHandles: Set<CsrfPluginHandle>` 保证 `setCsrfToken` 在创建插件前后调用都生效；`getToken()` 返回全局最新 token。
 - 重试状态通过 config 上可枚举字符串键（`__csrfRetryCount` / `__csrfSkip`）传递：axios 1.x 全系列 `mergeConfig` 均保留 `Object.keys`，避免旧版（如 1.7.x）丢弃 Symbol 导致无限重发。
 - 测试使用 `axios.create({ adapter })` 自定义内存适配器，无真实网络依赖，可精确断言请求次数、头信息与错误对象。
+- **类型安全规约**：ESLint 启用 `@typescript-eslint/consistent-type-assertions: ['error', { assertionStyle: 'never' }]`，`src/` 与 `tests/` 全面禁用 `as` / `<T>` 断言；通过类型守卫（`isRecord`、`isAxiosError`、`asserts`）、`in` 窄化、泛型、显式类型标注和 `satisfies` 完成类型推导。仅负向运行时校验测试可用带说明的 `@ts-expect-error`。
 
 ## 7. 迭代路线（TDD 循环）
 
@@ -86,6 +87,7 @@ export default createCsrfPlugin;
 | 8 | 迭代：URL 归一化豁免、入口配置校验、headers 克隆 | `iteration-hardening.test.ts` |
 | 9 | 迭代：`eject` 忽略在途刷新、并发失败与双条件反向用例 | `iteration-lifecycle.test.ts` |
 | 10 | 终审修订：`allowRetry=false` + `maxRetries=0` 边界、axios 校验、并发错误身份 | `iteration-final.test.ts` |
+| 11 | 类型安全迭代：启用 ESLint 禁断言规则，清零全部 `as` | `npm run lint` + 全量测试 |
 
 ## 8. 已知限制
 
