@@ -27,6 +27,7 @@ type CsrfRequestConfig = InternalAxiosRequestConfig & {
 
 let initialToken: string | null = null;
 const activeHandles = new Set<CsrfPluginHandle>();
+const installed = new WeakMap<AxiosInstance, CsrfPluginHandle>();
 
 function assertToken(token: unknown): asserts token is string {
   if (typeof token !== 'string' || token.trim() === '') {
@@ -73,6 +74,7 @@ export function setCsrfToken(token: string): void {
 }
 
 export function createCsrfPlugin(options: CsrfPluginOptions): CsrfPluginHandle {
+  installed.get(options.axios)?.eject();
   let token: string | null = initialToken;
   let refreshPromise: Promise<string> | null = null;
   const tokenHeader = options.tokenHeader ?? 'X-CSRF-Token';
@@ -135,11 +137,13 @@ export function createCsrfPlugin(options: CsrfPluginOptions): CsrfPluginHandle {
     eject(): void {
       options.axios.interceptors.request.eject(requestId);
       options.axios.interceptors.response.eject(responseId);
+      if (installed.get(options.axios) === handle) installed.delete(options.axios);
       activeHandles.delete(handle);
     },
   };
 
   activeHandles.add(handle);
+  installed.set(options.axios, handle);
   return handle;
 }
 
