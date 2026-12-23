@@ -106,20 +106,22 @@ export function createCsrfPlugin(options: CsrfPluginOptions): CsrfPluginHandle {
       return Promise.reject(error);
     }
     if (!isCsrfError(error, options)) return Promise.reject(error);
-    try {
-      await refreshToken();
-    } catch {
-      return Promise.reject(error);
-    }
-    if (!options.allowRetry) return Promise.reject(error);
     const retries = config[RETRY_COUNT] ?? 0;
-    if (retries >= (options.maxRetries ?? 1)) return Promise.reject(error);
-
-    const retryConfig = { ...config, [RETRY_COUNT]: retries + 1 } as CsrfRequestConfig;
-    const headers = AxiosHeaders.from(retryConfig.headers);
-    headers.set(tokenHeader, token as string);
-    retryConfig.headers = headers;
-    return options.axios.request(retryConfig);
+    if (retries < (options.maxRetries ?? 1)) {
+      try {
+        await refreshToken();
+      } catch {
+        return Promise.reject(error);
+      }
+      if (options.allowRetry) {
+        const retryConfig = { ...config, [RETRY_COUNT]: retries + 1 } as CsrfRequestConfig;
+        const headers = AxiosHeaders.from(retryConfig.headers);
+        headers.set(tokenHeader, token as string);
+        retryConfig.headers = headers;
+        return options.axios.request(retryConfig);
+      }
+    }
+    return Promise.reject(error);
   });
 
   const handle: CsrfPluginHandle = {
