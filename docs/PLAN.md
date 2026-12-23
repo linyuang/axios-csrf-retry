@@ -2,8 +2,8 @@
 
 > **纪律**：每个任务必须先写失败测试并亲眼看到 RED，再写最小实现转 GREEN，重构后仍 GREEN，然后提交。
 > 测试前写出的业务代码一律删除，从测试重新推导实现。
-> **SDD 约束**：任务编号 `T01`…`T19` 稳定不复用；每个任务标注对应的 `FR-xx` / `DEC-xx`（见 [SPEC.md](./SPEC.md)），
-> 代码改造前按 `AGENTS.md` §2.5 完成需求溯源。
+> **SDD 约束**：任务编号 `T01`…`T19` 稳定不复用；每个功能任务标注对应的 `FR-xx` / `DEC-xx`（见 [SPEC.md](./SPEC.md)），
+> 规则与工程基线类任务注明「规则类」；代码改造前按 `AGENTS.md` §2.5 完成需求溯源。
 
 ## 阶段 0：工程基线
 
@@ -69,27 +69,27 @@
 ### T11：类型安全迭代（禁用 `as` 强行断言）`[DEC-02]`
 - 文件路径：`eslint.config.mjs`、`package.json`、`src/index.ts`、`tests/*.test.ts`、`AGENTS.md`
 - 要做的：启用 `@typescript-eslint/consistent-type-assertions: ['error', { assertionStyle: 'never' }]` 并接入 `verify`；先跑 `npm run lint` 确认 RED（19 处断言报错）；用 `isRecord` / `isAxiosError` / `in` 窄化 / `asserts` / 显式类型标注替代 `src/` 全部 9 处，用 `withoutSymbolKeys` / `Partial<CsrfPluginOptions>` / `@ts-expect-error` 替代 `tests/` 全部 10 处；同步开发规则。
-- 验证：`npm run verify`（typecheck + lint + test + build）全绿，`grep -rnE '\bas\b' src tests` 无输出；提交 `refactor(types): forbid type assertions and replace with type guards`。
+- 验证：`npm run verify`（typecheck + lint + test + build + trace）全绿，`grep -rnE '\bas\b' src tests` 无输出；提交 `refactor(types): forbid type assertions and replace with type guards`。
 
-### T12：可读性与规则沉淀（用户补充）
+### T12：可读性与规则沉淀（用户补充；规则类）
 - 文件路径：`src/index.ts`、`AGENTS.md`、`docs/DESIGN.md`
 - 要做的：补充文件头流程说明、导出接口/函数 JSDoc 与关键逻辑「为什么」注释；在 `AGENTS.md` 新增 §2.2 代码注释规则与 §2.3 规则沉淀机制。
 - 验证：`npm run verify` 全绿，行为不变；提交 `docs: add readability comments and rule accumulation policy`。
 
-### T13：Git 提交备注中英双语规范（用户补充）
+### T13：Git 提交备注中英双语规范（用户补充；规则类）
 - 文件路径：`AGENTS.md`、`docs/DESIGN.md`
 - 要做的：在 `AGENTS.md` 新增 §2.4，规定 `<type>(<scope>): <English summary> | <中文摘要>` 与示例，明确不改写已推送历史；同步 §8 评审核对项与 `docs/DESIGN.md`。
 - 验证：本次提交即按新规范书写；提交 `docs: add Chinese commit message convention | 补充中文提交备注规范`。
 
 ## 阶段 2：文档、评审与收尾
 
-### T14：参与人文档与构建校验
+### T14：参与人文档与构建校验（规则类）
 - 文件路径：`AGENTS.md`、`README.md`
 - 要做的：编写供 AI agent 阅读的 `AGENTS.md`（API 契约、不变量、TDD 纪律、命令、迭代规范）与面向人的 `README.md`，随评审结论同步更新。
-- 验证：`npm run verify`（typecheck + lint + test + build）全绿。
+- 验证：`npm run verify`（typecheck + lint + test + build + trace）全绿。
 
-### T15：两段式代码评审与分支收尾
-- 要做的：按 `docs/DESIGN.md` 与 `docs/PLAN.md` 逐条做规格符合度评审 + 代码质量评审；修复 Critical/Major 问题；`dev/csrf-plugin` 合并回 `main` 并推送到 GitHub。
+### T15：三段式代码评审与分支收尾 `[FR-01][FR-14][DEC-01][DEC-09]`
+- 要做的：按 `docs/SPEC.md` 与 `docs/TRACEABILITY.md` 做规格符合度评审、按 `docs/ADR/` 做决策守护评审、再做代码质量评审；修复 Critical/Major 问题；`dev/csrf-plugin` 合并回 `main` 并推送到 GitHub。
 - 验证：`npm run verify` 全绿、`git status` 干净、`git log` 含完整 RED-GREEN 提交链。
 
 ## 阶段 3：SDD 追溯体系（确保迭代有据可依；T16–T19 已完成）
@@ -113,3 +113,8 @@
 - 文件路径：`AGENTS.md`、`docs/DESIGN.md`、`docs/PLAN.md`、`README.md`
 - 要做的：新增 §2.5「SDD 变更门禁」、§2.4 提交备注带 `[FR-xx][DEC-xx]`、§2.2 锚点注释要求、§8 三段式评审，并同步其余文档。
 - 验证：`npm run verify` 全绿；提交 `docs(sdd): add spec-driven change gate and rule alignment | 补充规格驱动变更门禁并同步开发规则`。
+
+### T20：SDD 门禁防绕过与锚点对齐（评审驱动）`[FR-07][DEC-01][DEC-05][DEC-09]`
+- 文件路径：`scripts/check-traceability.mjs`、`tests/sdd-traceability.test.ts`、`src/index.ts`、`docs/PLAN.md`
+- 要做的：先写测试暴露五个绕过口（伪锚点、无 `it` 假覆盖、矩阵幽灵测试引用、`@guard` 路径穿越、SPEC 守护测试漂移）确认 RED；再收紧注释行锚点提取、真实 `it` 用例与文件存在性校验、SPEC/ADR/源码守护测试对齐；补齐 `DEC-05` 与 `DEC-09` 缺失的 `@guard`；修正文档漂移。
+- 验证：`npm test tests/sdd-traceability.test.ts` 先 RED（5 项失败），修复后 15/15 GREEN 且 `npm run verify` 全绿；提交 `test(20): harden sdd traceability gate | 加固 SDD 追溯门禁防绕过`。

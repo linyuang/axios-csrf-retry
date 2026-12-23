@@ -276,6 +276,7 @@ export function createCsrfPlugin(options: CsrfPluginOptions): CsrfPluginHandle {
    * @spec FR-03
    * @decision DEC-09
    * @guard tests/request-interceptor.test.ts
+   * @guard tests/token-fetch.test.ts
    */
   const requestId = options.axios.interceptors.request.use((config) => {
     if (isTokenApiRequest(config, options)) return config;
@@ -297,6 +298,7 @@ export function createCsrfPlugin(options: CsrfPluginOptions): CsrfPluginHandle {
    * @guard tests/retry.test.ts
    * @guard tests/retry-guard.test.ts
    * @guard tests/lifecycle.test.ts
+   * @guard tests/iteration-lifecycle.test.ts
    * @guard tests/iteration-final.test.ts
    */
   const responseId = options.axios.interceptors.response.use(undefined, async (error: unknown) => {
