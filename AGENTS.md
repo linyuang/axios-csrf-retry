@@ -21,13 +21,14 @@
    - 先写描述期望行为的测试，运行 `npm test` 确认**失败原因是功能尚未实现**；
    - 再写最少代码让测试转绿，不提前实现未测特性；
    - 在测试保护下重构，重构后必须仍全绿；
-   - 每个循环独立提交，提交信息格式 `test(N): <行为>`。
+   - 每个循环独立提交，提交信息采用中英双语格式（见 §2.4）。
 3. **测试前写出的业务代码一律删除**，从测试重新推导实现。
 4. **禁止**：先实现后补测试、只凑覆盖率的空测试、跳过 RED 直接提交、隐瞒失败。
 5. 提交前必须执行 `npm run verify`（`typecheck` + `lint` + `test` + `build`）。
 6. **禁止类型强行断言**：`eslint.config.mjs` 已启用 `@typescript-eslint/consistent-type-assertions: ['error', { assertionStyle: 'never' }]`，全面禁用 `as` 与 `<T>` 断言；详见 §2.1。
 7. **代码必须补充注释**：方便人为阅读理解，规则详见 §2.2。
 8. **用户纠正自动沉淀为开发规则**：见 §2.3，每次收到可泛化的纠正/补充都必须更新本文件。
+9. **提交备注必须含中文版**：见 §2.4，采用中英双语提交信息，方便国内开发者阅读。
 
 ### 2.1 类型安全规则（强制）
 
@@ -53,6 +54,18 @@
 - 用户后续提出的每一点纠正与补充，只要能抽象为通用开发规则，必须**总结并写入本文件**（§2 或对应章节），并按需同步 `docs/DESIGN.md`、`docs/PLAN.md`、`README.md`。
 - 规则更新与代码修改一并提交；回复中简要说明沉淀了哪条规则。
 - 评审与迭代时也需核对新规则是否被遵守，避免规则只停留在文档中。
+
+### 2.4 Git 提交备注规范（强制）
+
+- **格式**：`<type>(<scope>): <English summary> | <中文摘要>`
+  - 保留 Conventional Commits 英文前缀（`feat` / `fix` / `test` / `refactor` / `docs` / `chore` / `merge`），兼容工具链与历史检索；
+  - `|` 后必须附简体中文摘要，方便国内开发者阅读；中英文摘要语义须一致。
+- **示例**：
+  - `test(11): guard csrf error detection | 补充 CSRF 失效判定防呆逻辑`
+  - `refactor(types): forbid type assertions and replace with type guards | 禁用类型断言并改用类型守卫`
+  - `docs: add Chinese commit message convention | 补充中文提交备注规范`
+- **正文（可选）**：复杂变更在空行后用中文说明动机、关键决策与影响范围。
+- **历史策略**：已推送的公开仓库提交不改写历史、不 force push；新规则适用于此后所有提交。
 
 ## 3. 常用命令
 
@@ -135,6 +148,6 @@ export default createCsrfPlugin;
 
 ## 8. 评审与迭代
 
-- 每完成一个循环，对照 `docs/PLAN.md` 做两段式评审：① 规格符合度 ② 代码质量（可读性 / DRY / YAGNI）。
+- 每完成一个循环，对照 `docs/PLAN.md` 做两段式评审：① 规格符合度 ② 代码质量（可读性 / DRY / YAGNI）；提交前核对 §2 规则（含注释、禁断言、中英双语提交备注）。
 - 评审问题按 Critical（阻断）/ Major / Minor 分级；Critical 必须修复后验证全绿才允许继续。
 - 新增特性时先扩充 `docs/DESIGN.md` 与 `docs/PLAN.md`，再开新 TDD 循环，并同步更新本文件。
