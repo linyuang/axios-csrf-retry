@@ -1,5 +1,6 @@
 import {
   AxiosHeaders,
+  isAxiosError,
   type AxiosInstance,
   type AxiosRequestConfig,
   type InternalAxiosRequestConfig,
@@ -26,14 +27,13 @@ export interface CsrfPluginHandle {
 const SKIP_KEY = '__csrfSkip';
 const RETRY_KEY = '__csrfRetryCount';
 
-type CsrfRequestConfig = InternalAxiosRequestConfig & {
-  [SKIP_KEY]?: boolean;
-  [RETRY_KEY]?: number;
-};
-
 let globalToken: string | null = null;
 const activeHandles = new Set<CsrfPluginHandle>();
 const installed = new WeakMap<AxiosInstance, CsrfPluginHandle>();
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
 
 function assertNonEmptyString(value: unknown, field: string): asserts value is string {
   if (typeof value !== 'string' || value.trim() === '') {
@@ -75,8 +75,7 @@ function applyHeader(
   const headers = new AxiosHeaders(config.headers);
   if (!overwrite && headers.has(name)) return config;
   headers.set(name, value);
-  config.headers = headers;
-  return config;
+  return { ...config, headers };
 }
 
 function normalizeUrl(url: string | undefined, baseURL: string | undefined): string {
@@ -88,8 +87,23 @@ function normalizeUrl(url: string | undefined, baseURL: string | undefined): str
   return combined.split(/[?#]/)[0].replace(/\/+$/, '');
 }
 
-function isTokenApiRequest(config: CsrfRequestConfig, options: CsrfPluginOptions): boolean {
-  if (config[SKIP_KEY] === true) return true;
+function isSkipRequest(config: InternalAxiosRequestConfig | AxiosRequestConfig): boolean {
+  return SKIP_KEY in config && config[SKIP_KEY] === true;
+}
+
+function getRetryCount(config: InternalAxiosRequestConfig): number {
+  if (RETRY_KEY in config) {
+    const value = config[RETRY_KEY];
+    if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) return value;
+  }
+  return 0;
+}
+
+function isTokenApiRequest(
+  config: InternalAxiosRequestConfig | AxiosRequestConfig,
+  options: CsrfPluginOptions,
+): boolean {
+  if (isSkipRequest(config)) return true;
   const target = normalizeUrl(options.csrfTokenApi, options.axios.defaults.baseURL);
   const current = normalizeUrl(config.url, config.baseURL);
   return target !== '' && current === target;
@@ -97,15 +111,17 @@ function isTokenApiRequest(config: CsrfRequestConfig, options: CsrfPluginOptions
 
 function extractByPath(data: unknown, path: string): unknown {
   return path.split('.').reduce<unknown>((current, key) => {
-    if (current === null || current === undefined || typeof current !== 'object') return undefined;
-    return (current as Record<string, unknown>)[key];
+    if (!isRecord(current)) return undefined;
+    return current[key];
   }, data);
 }
 
 function isCsrfError(error: unknown, options: CsrfPluginOptions): boolean {
-  const response = (error as { response?: { status?: number; data?: unknown } } | null)?.response;
+  if (!isAxiosError<unknown>(error)) return false;
+  const response = error.response;
   if (!response || response.status !== options.csrfInvalidStatus) return false;
-  const message = (response.data as { message?: unknown } | null)?.message;
+  if (!isRecord(response.data)) return false;
+  const message = response.data.message;
   return typeof message === 'string' && message.includes(options.csrfInvalidMessage);
 }
 
@@ -133,7 +149,7 @@ export function createCsrfPlugin(options: CsrfPluginOptions): CsrfPluginHandle {
   function refreshToken(): Promise<string> {
     if (refreshPromise) return refreshPromise;
     refreshPromise = (async () => {
-      const config = { [SKIP_KEY]: true } as AxiosRequestConfig & { [SKIP_KEY]?: boolean };
+      const config: AxiosRequestConfig & Record<typeof SKIP_KEY, boolean> = { [SKIP_KEY]: true };
       const response = await options.axios.get(options.csrfTokenApi, config);
       const value = extractByPath(response.data, tokenPath);
       assertToken(value);
@@ -146,18 +162,18 @@ export function createCsrfPlugin(options: CsrfPluginOptions): CsrfPluginHandle {
   }
 
   const requestId = options.axios.interceptors.request.use((config) => {
-    const current = config as CsrfRequestConfig;
-    if (isTokenApiRequest(current, options)) return current;
-    if (token !== null) applyHeader(current, tokenHeader, token, false);
-    return current;
+    if (isTokenApiRequest(config, options)) return config;
+    if (token !== null) return applyHeader(config, tokenHeader, token, false);
+    return config;
   });
 
-  const responseId = options.axios.interceptors.response.use(undefined, async (error) => {
-    const config = (error as { config?: CsrfRequestConfig } | null)?.config;
+  const responseId = options.axios.interceptors.response.use(undefined, async (error: unknown) => {
+    if (!isAxiosError<unknown>(error)) return Promise.reject(error);
+    const config = error.config;
     if (!config || isTokenApiRequest(config, options)) return Promise.reject(error);
     if (!isCsrfError(error, options)) return Promise.reject(error);
 
-    const retries = config[RETRY_KEY] ?? 0;
+    const retries = getRetryCount(config);
     const canRetry = options.allowRetry && retries < (options.maxRetries ?? 1);
     if (!options.allowRetry || canRetry) {
       try {
@@ -165,14 +181,12 @@ export function createCsrfPlugin(options: CsrfPluginOptions): CsrfPluginHandle {
       } catch {
         return Promise.reject(error);
       }
-      if (disposed) return Promise.reject(error);
+      if (disposed || token === null) return Promise.reject(error);
       if (canRetry) {
-        const retryConfig = applyHeader(
-          { ...config, [RETRY_KEY]: retries + 1 } as CsrfRequestConfig,
-          tokenHeader,
-          token as string,
-          true,
-        ) as CsrfRequestConfig;
+        const retryConfig: InternalAxiosRequestConfig & Record<typeof RETRY_KEY, number> = {
+          ...applyHeader(config, tokenHeader, token, true),
+          [RETRY_KEY]: retries + 1,
+        };
         return options.axios.request(retryConfig);
       }
     }

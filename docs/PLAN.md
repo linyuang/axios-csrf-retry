@@ -64,12 +64,17 @@
 - 要做的：`allowRetry=false` 且 `maxRetries=0` 时仍刷新 token；校验 `options.axios` 抛 `TypeError`；并发失败断言原始错误身份；补齐 `getToken()` API 契约。
 - 验证：`npm test tests/iteration-final.test.ts` 先 RED，修复后 `npm run verify` 全绿；提交 `test(10)`。
 
+### 任务 10.5：类型安全迭代（禁用 `as` 强行断言）
+- 文件路径：`eslint.config.mjs`、`package.json`、`src/index.ts`、`tests/*.test.ts`、`AGENTS.md`
+- 要做的：启用 `@typescript-eslint/consistent-type-assertions: ['error', { assertionStyle: 'never' }]` 并接入 `verify`；先跑 `npm run lint` 确认 RED（19 处断言报错）；用 `isRecord` / `isAxiosError` / `in` 窄化 / `asserts` / 显式类型标注替代 `src/` 全部 9 处，用 `withoutSymbolKeys` / `Partial<CsrfPluginOptions>` / `@ts-expect-error` 替代 `tests/` 全部 10 处；同步开发规则。
+- 验证：`npm run verify`（typecheck + lint + test + build）全绿，`grep -rnE '\bas\b' src tests` 无输出；提交 `refactor(types): forbid type assertions and replace with type guards`。
+
 ## 阶段 2：文档、评审与收尾
 
 ### 任务 10：参与人文档与构建校验
 - 文件路径：`AGENTS.md`、`README.md`
 - 要做的：编写供 AI agent 阅读的 `AGENTS.md`（API 契约、不变量、TDD 纪律、命令、迭代规范）与面向人的 `README.md`，随评审结论同步更新。
-- 验证：`npm run verify`（typecheck + test + build）全绿。
+- 验证：`npm run verify`（typecheck + lint + test + build）全绿。
 
 ### 任务 11：两段式代码评审与分支收尾
 - 要做的：按 `docs/DESIGN.md` 与 `docs/PLAN.md` 逐条做规格符合度评审 + 代码质量评审；修复 Critical/Major 问题；`dev/csrf-plugin` 合并回 `main` 并推送到 GitHub。

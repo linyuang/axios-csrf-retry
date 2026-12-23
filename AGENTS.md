@@ -24,7 +24,19 @@
    - 每个循环独立提交，提交信息格式 `test(N): <行为>`。
 3. **测试前写出的业务代码一律删除**，从测试重新推导实现。
 4. **禁止**：先实现后补测试、只凑覆盖率的空测试、跳过 RED 直接提交、隐瞒失败。
-5. 提交前必须执行 `npm run verify`（`typecheck` + `test` + `build`）。
+5. 提交前必须执行 `npm run verify`（`typecheck` + `lint` + `test` + `build`）。
+6. **禁止类型强行断言**：`eslint.config.mjs` 已启用 `@typescript-eslint/consistent-type-assertions: ['error', { assertionStyle: 'never' }]`，全面禁用 `as` 与 `<T>` 断言；详见 §2.1。
+
+### 2.1 类型安全规则（强制）
+
+- **禁止** `as T`、`as unknown as T`、`<T>value` 等任何强制类型断言；禁止在配置里放宽该 ESLint 规则。
+- 允许的替代手段（按优先级）：
+  1. 类型守卫：`isRecord(value): value is Record<string, unknown>`、`isAxiosError<unknown>(error)`、`asserts value is string`；
+  2. `in` 窄化：对可选元数据键用 `KEY in config && config[KEY] === true` 缩小为 `unknown` 后再做运行时校验；
+  3. 泛型与显式类型标注：`reduce<unknown>`、`const config: AxiosRequestConfig & Record<typeof SKIP_KEY, boolean> = {...}`；
+  4. `satisfies`：校验字面量符合类型而不改变推断类型；
+  5. 先判空/判类型再使用（如 `if (token === null) return ...`），不要用 `as string` 消除 `null`。
+- 仅测试「运行时非法入参校验」时，允许带说明的 `// @ts-expect-error <原因>`，不得使用 `as never`。
 
 ## 3. 常用命令
 
@@ -34,14 +46,17 @@
 | `npm test` | 运行 Vitest 全量测试（单次） |
 | `npm test tests/retry.test.ts` | 运行单个 TDD 循环测试 |
 | `npm run typecheck` | TypeScript strict 类型检查 |
+| `npm run lint` | ESLint 检查（含禁止 `as` 断言规则） |
 | `npm run build` | tsup 构建 ESM / CJS / `.d.ts` |
-| `npm run verify` | 提交前总校验 |
+| `npm run verify` | 提交前总校验（typecheck + lint + test + build） |
 
 ## 4. 目录约定
 
 ```
 src/index.ts                # 全部运行时实现（单文件，避免过早抽象）
 tests/*.test.ts             # 一个 TDD 循环对应一个测试文件
+tests/helpers.ts            # 内存适配器与断言辅助
+eslint.config.mjs           # ESLint 规则（禁用类型断言）
 docs/DESIGN.md              # 立意、API 契约、行为规约、已知限制
 docs/PLAN.md                # 可执行的 TDD 任务清单
 AGENTS.md                   # 本文件
@@ -100,6 +115,7 @@ export default createCsrfPlugin;
 - 使用 `axios.create({ adapter })` 自定义内存适配器，**禁止真实网络请求**。
 - 测试必须断言具体行为：请求次数、请求头、URL、method、返回数据、reject 的错误对象身份。
 - 每个测试文件顶部声明对应的 TDD 循环编号与行为描述。
+- 测试代码同样禁止 `as` 断言；测试非法入参时用带说明的 `@ts-expect-error`，验证真实错误时用 `isAxiosError` 等类型守卫。
 
 ## 8. 评审与迭代
 

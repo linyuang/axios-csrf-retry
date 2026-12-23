@@ -61,7 +61,10 @@ const csrf = createCsrfPlugin({
 
 ```bash
 npm install
-npm run verify   # typecheck + test + build
+npm run verify   # typecheck + lint + test + build
+npm run lint     # 严格禁止 as / <T> 类型断言
 ```
+
+类型安全规则见 [AGENTS.md](./AGENTS.md) §2.1：禁止 `as` 强行断言，统一使用类型守卫、`in` 窄化、显式类型标注与 `satisfies`。
 
 协作规范见 [AGENTS.md](./AGENTS.md)，设计与计划见 [docs/](./docs/)。

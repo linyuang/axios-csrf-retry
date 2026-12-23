@@ -14,22 +14,35 @@
       "require": "./dist/index.cjs"
     }
   },
-  "files": ["dist", "README.md", "AGENTS.md"],
+  "files": [
+    "dist",
+    "README.md",
+    "AGENTS.md"
+  ],
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
+    "lint": "eslint src tests",
     "build": "tsup",
-    "verify": "npm run typecheck && npm test && npm run build"
+    "verify": "npm run typecheck && npm run lint && npm test && npm run build"
   },
-  "keywords": ["axios", "csrf", "interceptor", "retry", "typescript"],
+  "keywords": [
+    "axios",
+    "csrf",
+    "interceptor",
+    "retry",
+    "typescript"
+  ],
   "peerDependencies": {
     "axios": "^1.0.0"
   },
   "devDependencies": {
     "axios": "^1.7.0",
+    "eslint": "^10.17.0",
     "tsup": "^8.4.0",
     "typescript": "^5.6.0",
+    "typescript-eslint": "^8.77.0",
     "vitest": "^3.2.0"
   }
 }

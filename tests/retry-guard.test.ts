@@ -11,13 +11,10 @@ describe('TDD 循环 5：allowRetry 与防死循环', () => {
   it('allowRetry=false 时刷新 token 但不重发原请求，原错误对象原样 reject', async () => {
     const { createCsrfPlugin, setCsrfToken } = await freshPlugin();
     setCsrfToken('old-token');
-    const originalError = makeResponseError(
-      { url: '/orders' } as never,
-      403,
-      'CSRF invalid',
-    );
+    let originalError: unknown;
     const { instance, requests } = createMockInstance((config) => {
       if (config.url === '/csrf') return { token: 'fresh-token' };
+      originalError = makeResponseError(config, 403, 'CSRF invalid');
       throw originalError;
     });
     const handle = createCsrfPlugin({ ...baseOptions, axios: instance, allowRetry: false });

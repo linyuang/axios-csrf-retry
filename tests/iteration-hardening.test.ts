@@ -1,4 +1,6 @@
+import { isAxiosError } from 'axios';
 import { describe, expect, it } from 'vitest';
+import type { CsrfPluginOptions } from '../src/index';
 import { createMockInstance, freshPlugin, getHeader, makeResponseError } from './helpers';
 
 const baseOptions = {
@@ -44,12 +46,13 @@ describe('TDD 迭代循环 8：URL 归一化、配置校验与头克隆', () => 
   it('非法配置在入口抛出 TypeError/RangeError', async () => {
     const { createCsrfPlugin } = await freshPlugin();
     const { instance } = createMockInstance(() => ({ ok: true }));
-    const bad = (patch: Record<string, unknown>) =>
-      expect(() => createCsrfPlugin({ ...baseOptions, axios: instance, ...patch } as never)).toThrow();
+    const bad = (patch: Partial<CsrfPluginOptions>) =>
+      expect(() => createCsrfPlugin({ ...baseOptions, axios: instance, ...patch })).toThrow();
 
     bad({ csrfTokenApi: '' });
     bad({ csrfInvalidMessage: '' });
     bad({ csrfInvalidStatus: NaN });
+    // @ts-expect-error 运行时校验非布尔 allowRetry 入参
     bad({ allowRetry: 'yes' });
     bad({ tokenPath: '' });
     bad({ tokenHeader: '' });
@@ -74,7 +77,10 @@ describe('TDD 迭代循环 8：URL 归一化、配置校验与头克隆', () => 
     createCsrfPlugin({ ...baseOptions, axios: instance, allowRetry: true });
 
     await instance.get('/orders');
-    expect(getHeader((originalError as { config: never }).config, 'X-CSRF-Token')).toBe('old-token');
+    expect(isAxiosError(originalError)).toBe(true);
+    if (isAxiosError(originalError) && originalError.config) {
+      expect(getHeader(originalError.config, 'X-CSRF-Token')).toBe('old-token');
+    }
     expect(getHeader(requests.filter((r) => r.url === '/orders')[1], 'X-CSRF-Token')).toBe('fresh-token');
   });
 });
