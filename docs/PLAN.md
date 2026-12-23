@@ -22,15 +22,15 @@
 - 要做的：写测试——持有 token 时业务请求带 `X-CSRF-Token`；`csrfTokenApi` 自身请求不带该头；调用方已设置该头时不覆盖；自定义 `tokenHeader` 生效。
 - 验证：`npm test tests/request-interceptor.test.ts` 先 RED，最小实现后 GREEN；提交 `test(2): request interceptor`。
 
-### 任务 3：token 拉取、点路径提取与 single-flight
+### 任务 3：失效判定、token 拉取、点路径提取与 single-flight
 - 文件路径：`tests/token-fetch.test.ts`、`src/index.ts`
-- 要做的：写测试——CSRF 失效后以 GET 请求 `csrfTokenApi`；`tokenPath` 支持 `a.b.x` 与 `a.0.x`；默认 `token`；并发 3 个失效请求只触发 1 次 token 拉取；token 缺失/非字符串时视为刷新失败。
-- 验证：`npm test tests/token-fetch.test.ts` 先 RED，实现后 GREEN；提交 `test(3): token fetch`。
+- 要做的：写测试——仅当 status 与 message 同时匹配时以 GET 请求 `csrfTokenApi`；`tokenPath` 支持 `a.b.x` 与 `a.0.x`；默认 `token`；并发 3 个失效请求只触发 1 次 token 拉取；token 缺失/非字符串时视为刷新失败。
+- 验证：`npm test tests/token-fetch.test.ts` 先 RED，实现后 GREEN；提交 `test(3): csrf detection, token fetch, path extraction and single-flight`。
 
-### 任务 4：CSRF 失效判定与失败请求重发
+### 任务 4：失败请求重发与上下文保留
 - 文件路径：`tests/retry.test.ts`、`src/index.ts`
-- 要做的：写测试——仅当 status 与 message 同时匹配时刷新并重发；重发携带新 token；业务请求结果正常返回；非匹配错误不刷新不重发。
-- 验证：`npm test tests/retry.test.ts` 先 RED，实现后 GREEN；提交 `test(4): retry`。
+- 要做的：写测试——`allowRetry=true` 时刷新并以新 token 重发原请求，保留 method/params/data/业务头；返回最终成功结果；非 CSRF 错误不刷新不重发。
+- 验证：`npm test tests/retry.test.ts` 先 RED，实现后 GREEN；提交 `test(4): retry failed request with refreshed token`。
 
 ### 任务 5：allowRetry 与防死循环
 - 文件路径：`tests/retry-guard.test.ts`、`src/index.ts`
@@ -42,13 +42,30 @@
 - 要做的：写测试——刷新失败时以原始错误 reject，且后续请求可再次刷新；`eject()` 后不再注入/拦截；同一 axios 实例重复安装先卸载旧拦截器；`setCsrfToken` 更新已创建实例的 token。
 - 验证：`npm test tests/lifecycle.test.ts` 先 RED，实现后 GREEN；提交 `test(6): lifecycle`。
 
+## 阶段 1.5：代码评审驱动的迭代（RED → GREEN → REFACTOR → commit）
+
+### 任务 7：低版本 axios 兼容（Critical）
+- 文件路径：`tests/compatibility.test.ts`、`src/index.ts`
+- 要做的：模拟 axios 1.7.x `mergeConfig` 丢弃 Symbol 键；验证重试计数不丢失、不无限重发；将元数据键改为可枚举字符串键 `__csrfRetryCount` / `__csrfSkip`。
+- 验证：`npm test tests/compatibility.test.ts` 先 RED（触发 Infinite retry detected），修复后全绿；提交 `test(7)`。
+
+### 任务 8：URL 归一化、入口配置校验与 headers 克隆（Major）
+- 文件路径：`tests/iteration-hardening.test.ts`、`src/index.ts`
+- 要做的：写测试——token API 带 query / baseURL 组合仍豁免；非法配置抛错；重发克隆 headers 不污染 `error.config.headers`；实现 `normalizeUrl` / `isTokenApiRequest` / `validateOptions` / `applyHeader`。
+- 验证：`npm test tests/iteration-hardening.test.ts` 先 RED，实现后全绿；提交 `test(8)`。
+
+### 任务 9：在途卸载与并发失败语义（Major/Minor）
+- 文件路径：`tests/iteration-lifecycle.test.ts`、`src/index.ts`
+- 要做的：写测试——`eject()` 后忽略在途刷新结果；并发刷新失败共享一次拉取且后续可恢复；`allowRetry=false` 刷新失败原错误 reject；message 匹配但 status 不符不刷新。
+- 验证：`npm test tests/iteration-lifecycle.test.ts` 先 RED，实现后全绿；提交 `test(9)`。
+
 ## 阶段 2：文档、评审与收尾
 
-### 任务 7：参与人文档与构建校验
+### 任务 10：参与人文档与构建校验
 - 文件路径：`AGENTS.md`、`README.md`
-- 要做的：编写供 AI agent 阅读的 `AGENTS.md`（API 契约、不变量、TDD 纪律、命令、迭代规范）与面向人的 `README.md`。
+- 要做的：编写供 AI agent 阅读的 `AGENTS.md`（API 契约、不变量、TDD 纪律、命令、迭代规范）与面向人的 `README.md`，随评审结论同步更新。
 - 验证：`npm run verify`（typecheck + test + build）全绿。
 
-### 任务 8：两段式代码评审与分支收尾
-- 要做的：按 `docs/DESIGN.md` 与 `docs/PLAN.md` 逐条做规格符合度评审 + 代码质量评审；修复 Critical 问题；`dev/csrf-plugin` 合并回 `main` 并推送到 GitHub。
+### 任务 11：两段式代码评审与分支收尾
+- 要做的：按 `docs/DESIGN.md` 与 `docs/PLAN.md` 逐条做规格符合度评审 + 代码质量评审；修复 Critical/Major 问题；`dev/csrf-plugin` 合并回 `main` 并推送到 GitHub。
 - 验证：`npm run verify` 全绿、`git status` 干净、`git log` 含完整 RED-GREEN 提交链。

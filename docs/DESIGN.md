@@ -59,13 +59,16 @@ export default createCsrfPlugin;
 7. **allowRetry=true**：刷新成功后以新 token 重发原请求；重发次数达到 `maxRetries`（默认 1）仍失效则拒绝，不再刷新重发。
 8. **allowRetry=false**：仍刷新 token 供后续请求使用，但当前失败请求原样 reject。
 9. **错误语义**：非 CSRF 错误、token 刷新失败、超出重试上限，一律以**原始错误** reject，不掩盖业务错误。
-10. **生命周期**：`eject()` 卸载请求/响应拦截器并注销实例；对同一 axios 实例重复 `createCsrfPlugin` 时先卸载旧实例（幂等）。
+10. **生命周期**：`eject()` 卸载请求/响应拦截器并注销实例、忽略在途刷新结果（不再重发）；对同一 axios 实例重复 `createCsrfPlugin` 时先卸载旧实例（幂等）。
+11. **请求头覆盖语义**：首次注入不覆盖调用方显式设置的同名头；重发时以刷新后的 token 覆盖旧 token 头（否则必然复用失效 token），且克隆 headers 不污染原始错误对象。
+12. **token 接口豁免归一化**：按 `baseURL + url` 去掉 query/hash 后比较，兼容带查询参数、绝对 URL 与 baseURL 组合。
+13. **入口配置校验**：`csrfTokenApi`、`csrfInvalidMessage` 为非空字符串，`csrfInvalidStatus` 为有限数字，`allowRetry` 为布尔，`tokenPath`/`tokenHeader` 为非空字符串，`maxRetries` 为非负安全整数；非法值抛出 `TypeError` 或 `RangeError`。
 
 ## 6. 架构与关键不变量
 
-- 核心实现集中在 `src/index.ts`（单文件，约 150 行），避免过早抽象。
-- 模块级 `initialToken` + `activeHandles: Set<CsrfPluginHandle>` 保证 `setCsrfToken` 在创建插件前后调用都生效。
-- 重试状态通过 config 上的私有 Symbol 传递（`__csrfRetryCount` / `__csrfSkip`），不依赖外部闭包表，避免内存泄漏。
+- 核心实现集中在 `src/index.ts`（单文件，约 180 行），避免过早抽象。
+- 模块级 `globalToken` + `activeHandles: Set<CsrfPluginHandle>` 保证 `setCsrfToken` 在创建插件前后调用都生效；`getToken()` 返回全局最新 token。
+- 重试状态通过 config 上可枚举字符串键（`__csrfRetryCount` / `__csrfSkip`）传递：axios 1.x 全系列 `mergeConfig` 均保留 `Object.keys`，避免旧版（如 1.7.x）丢弃 Symbol 导致无限重发。
 - 测试使用 `axios.create({ adapter })` 自定义内存适配器，无真实网络依赖，可精确断言请求次数、头信息与错误对象。
 
 ## 7. 迭代路线（TDD 循环）
@@ -74,12 +77,16 @@ export default createCsrfPlugin;
 |---|---|---|
 | 1 | `setCsrfToken` / `getToken` 与入参校验 | `token-store.test.ts` |
 | 2 | 请求拦截器注入头、豁免 token API、不覆盖已有头 | `request-interceptor.test.ts` |
-| 3 | GET 拉取 token、点路径提取（含数组下标）、single-flight | `token-fetch.test.ts` |
-| 4 | 失效判定 + 刷新 + 重发（`allowRetry=true`） | `retry.test.ts` |
+| 3 | 失效判定、GET 拉取 token、点路径提取（含数组下标）、single-flight | `token-fetch.test.ts` |
+| 4 | 刷新 + 重发（`allowRetry=true`）与请求上下文保留 | `retry.test.ts` |
 | 5 | `allowRetry=false` 与 `maxRetries` 防死循环 | `retry-guard.test.ts` |
 | 6 | 错误透传、刷新失败语义、`eject`、重复安装幂等 | `lifecycle.test.ts` |
+| 7 | 迭代：兼容 axios 1.7.x `mergeConfig` 丢弃 Symbol | `compatibility.test.ts` |
+| 8 | 迭代：URL 归一化豁免、入口配置校验、headers 克隆 | `iteration-hardening.test.ts` |
+| 9 | 迭代：`eject` 忽略在途刷新、并发失败与双条件反向用例 | `iteration-lifecycle.test.ts` |
 
 ## 8. 已知限制
 
-- 单点路径提取仅针对 JSON 响应体，不支持从响应头提取（如需可后续迭代 `tokenHeaderFromResponse`）。
+- 点路径提取仅针对 JSON 响应体，不支持从响应头提取（如需可后续迭代 `tokenHeaderFromResponse`）。
 - 全局 `setCsrfToken` 会同步到所有活跃插件实例；同一进程内多套不同 CSRF 后端需分别使用实例级 `handle.setToken`。
+- `getToken()` 返回全局最新 token；实例刷新后的 token 通过 `handle.getToken()` 读取。

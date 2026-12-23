@@ -53,7 +53,9 @@ const csrf = createCsrfPlugin({
 - `allowRetry: false` 时仍刷新 token 供后续请求使用，但当前请求原样 reject。
 - 并发失效请求共享一次 token 刷新（single-flight）；刷新后仍失败不会无限重试。
 - 非 CSRF 错误、token 刷新失败均原样透传原始错误。
-- `csrfTokenApi` 自身请求自动豁免，不会递归拦截。
+- `csrfTokenApi` 自身请求自动豁免（支持带 query / baseURL 归一化），不会递归拦截。
+- 入口配置非法值会抛出 `TypeError` / `RangeError`；兼容 axios 1.x 全系列（含 1.7.x）。
+- 另导出 `getToken()` 读取全局最新 token；实例刷新后的 token 用 `handle.getToken()` 读取。
 
 ## 开发
 
