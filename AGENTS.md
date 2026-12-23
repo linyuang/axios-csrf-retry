@@ -1,7 +1,8 @@
 # AGENTS.md — 给参与本项目 AI Agent 的阅读与协作规范
 
 > 本文件是项目入口契约。任何 AI Agent 在修改本仓库代码前，必须先完整阅读本文件、
-> `docs/DESIGN.md`（立意与规格）与 `docs/PLAN.md`（实施计划）。
+> `docs/SPEC.md`（SDD 唯一事实源）、`docs/TRACEABILITY.md`（双向追溯矩阵）、
+> `docs/DESIGN.md`（立意与背景）与 `docs/PLAN.md`（实施计划）。
 
 ## 1. 项目定位
 
@@ -28,7 +29,8 @@
 6. **禁止类型强行断言**：`eslint.config.mjs` 已启用 `@typescript-eslint/consistent-type-assertions: ['error', { assertionStyle: 'never' }]`，全面禁用 `as` 与 `<T>` 断言；详见 §2.1。
 7. **代码必须补充注释**：方便人为阅读理解，规则详见 §2.2。
 8. **用户纠正自动沉淀为开发规则**：见 §2.3，每次收到可泛化的纠正/补充都必须更新本文件。
-9. **提交备注必须含中文版**：见 §2.4，采用中英双语提交信息，方便国内开发者阅读。
+9. **提交备注必须含中文版并附需求标识**：见 §2.4，采用中英双语提交信息并附 `[FR-xx][DEC-xx]`，方便国内开发者阅读与溯源。
+10. **SDD 变更门禁**：改代码前必须完成需求溯源，防止无据改动与错改专门写法；见 §2.5。
 
 ### 2.1 类型安全规则（强制）
 
@@ -48,6 +50,9 @@
 - **关键逻辑行内注释**：解释「为什么这样实现」，重点覆盖兼容性决策、并发/single-flight、防死循环、错误透传、请求头克隆等非显然逻辑。
 - **注释语言**：与项目文档一致，使用简体中文；术语、类型名、配置项保留原文。
 - **禁止**：逐行复述代码、无信息量注释、与实现不一致的过时注释。修改逻辑时必须同步修正相关注释。
+- **SDD 溯源锚点（强制）**：关键逻辑与专门写法上方须标注 `@spec FR-xx`、`@decision DEC-xx`、
+  `@guard tests/xxx.test.ts`，使任意代码改动都能反查 `docs/SPEC.md` 与 `docs/ADR/`；
+  新增锚点所用编号必须已在 SPEC 定义，且由 `npm run trace` 自动校验。
 
 ### 2.3 规则沉淀机制（强制）
 
@@ -57,15 +62,34 @@
 
 ### 2.4 Git 提交备注规范（强制）
 
-- **格式**：`<type>(<scope>): <English summary> | <中文摘要>`
+- **格式**：`<type>(<scope>): <English summary> | <中文摘要> [FR-xx][DEC-xx]`
   - 保留 Conventional Commits 英文前缀（`feat` / `fix` / `test` / `refactor` / `docs` / `chore` / `merge`），兼容工具链与历史检索；
-  - `|` 后必须附简体中文摘要，方便国内开发者阅读；中英文摘要语义须一致。
+  - `|` 后必须附简体中文摘要，方便国内开发者阅读；中英文摘要语义须一致；
+  - 涉及具体需求或决策的提交须附 `[FR-xx]` / `[DEC-xx]` 标识，使 `git log` 可反查规格出处；多个 ID 逐个列出，不使用范围省略号；纯文档/工程基线提交可省略标识。
 - **示例**：
-  - `test(11): guard csrf error detection | 补充 CSRF 失效判定防呆逻辑`
-  - `refactor(types): forbid type assertions and replace with type guards | 禁用类型断言并改用类型守卫`
+  - `test(16): enforce sdd traceability | 新增规格追溯自动校验 [FR-01][FR-14]`
+  - `fix(csrf): keep retry metadata across axios mergeConfig | 修复旧版 axios 重试计数丢失 [FR-07][DEC-01]`
   - `docs: add Chinese commit message convention | 补充中文提交备注规范`
 - **正文（可选）**：复杂变更在空行后用中文说明动机、关键决策与影响范围。
 - **历史策略**：已推送的公开仓库提交不改写历史、不 force push；新规则适用于此后所有提交。
+
+### 2.5 SDD 变更门禁（强制）
+
+任何代码改造前必须按顺序完成以下四步，不允许跳过：
+
+1. **定位溯源**：在 `docs/TRACEABILITY.md` 中定位改动代码对应的 `FR-xx` / `DEC-xx`，
+   阅读 `docs/SPEC.md` 中该需求条目与 `docs/ADR/DEC-xx.md`（若涉及专门写法）全文。
+2. **判断意图**：明确本次是「按规格扩展」还是「修订规格」。若触及 ADR 的「禁止回退提示」
+   或 §6 核心不变量，视为规格修订，必须先停下来征询用户确认，禁止静默改写专门写法。
+3. **先改规格，后改代码**：规格修订时先更新 `docs/SPEC.md`（旧条目标 `SUPERSEDED`、
+   **新增新 ID，不复用不重排**）、对应 ADR、`docs/TRACEABILITY.md` 与 `docs/PLAN.md`，
+   评审通过后再动代码；局部实现优化也须核对 `@spec` / `@decision` / `@guard` 锚点是否同步。
+4. **测试先行与提交绑定**：按 TDD 先写绑定该 ID 的失败测试（RED），再实现（GREEN）；
+   提交备注按 §2.4 附 `[FR-xx][DEC-xx]`。
+
+**自动化门禁**：`npm run trace` 校验 SPEC 定义、ADR 一一对应、源码锚点合法性、
+`@guard` 文件存在性、测试覆盖与双向矩阵完整性；已接入 `npm run verify`。
+校验失败即视为规则违规，禁止提交。
 
 ## 3. 常用命令
 
@@ -76,18 +100,24 @@
 | `npm test tests/retry.test.ts` | 运行单个 TDD 循环测试 |
 | `npm run typecheck` | TypeScript strict 类型检查 |
 | `npm run lint` | ESLint 检查（含禁止 `as` 断言规则） |
+| `npm run trace` | SDD 追溯校验（SPEC / ADR / 锚点 / 测试 / 矩阵一致性） |
 | `npm run build` | tsup 构建 ESM / CJS / `.d.ts` |
-| `npm run verify` | 提交前总校验（typecheck + lint + test + build） |
+| `npm run verify` | 提交前总校验（typecheck + lint + test + build + trace） |
 
 ## 4. 目录约定
 
 ```
-src/index.ts                # 全部运行时实现（单文件，避免过早抽象）
-tests/*.test.ts             # 一个 TDD 循环对应一个测试文件
+src/index.ts                # 全部运行时实现（单文件，避免过早抽象；含 @spec/@decision/@guard 锚点）
+tests/*.test.ts             # 一个 TDD 循环对应一个测试文件（顶部标注 @spec FR-xx）
 tests/helpers.ts            # 内存适配器与断言辅助
+tests/sdd-traceability.test.ts # 追溯校验脚本自身的 TDD 守护
 eslint.config.mjs           # ESLint 规则（禁用类型断言）
-docs/DESIGN.md              # 立意、API 契约、行为规约、已知限制
-docs/PLAN.md                # 可执行的 TDD 任务清单
+scripts/check-traceability.mjs # SDD 追溯自动校验（npm run trace）
+docs/SPEC.md                # SDD 唯一事实源：FR / OUT / DEC 稳定编号
+docs/ADR/DEC-xx.md          # 每项专门写法的架构决策记录
+docs/TRACEABILITY.md        # 双向追溯矩阵（需求 ↔ 测试 ↔ 代码）
+docs/DESIGN.md              # 立意、API 契约、背景与已知限制（引用 SPEC ID）
+docs/PLAN.md                # 可执行的 TDD 任务清单（绑定 FR/DEC）
 AGENTS.md                   # 本文件
 README.md                   # 面向人的使用说明
 ```
@@ -120,6 +150,9 @@ export default createCsrfPlugin;
 
 ## 6. 核心不变量（修改代码时逐条核对）
 
+> 以下每条均与 `docs/SPEC.md` 的 `FR-01`…`FR-14` / `DEC-01`…`DEC-09` 对应，
+> 编号映射见 `docs/TRACEABILITY.md`；修改前按 §2.5 完成溯源，禁止静默回退专门写法。
+
 1. **token 接口豁免**：`csrfTokenApi` 自身的请求绝不注入 token、绝不触发失效刷新/重发；按
    `baseURL + url` 去 query/hash 归一化比较，兼容带查询参数、绝对 URL 与 baseURL 组合。
 2. **双条件判定**：只有 `status === csrfInvalidStatus` **AND** `data.message` 包含
@@ -143,11 +176,14 @@ export default createCsrfPlugin;
 
 - 使用 `axios.create({ adapter })` 自定义内存适配器，**禁止真实网络请求**。
 - 测试必须断言具体行为：请求次数、请求头、URL、method、返回数据、reject 的错误对象身份。
-- 每个测试文件顶部声明对应的 TDD 循环编号与行为描述。
+- 每个测试文件顶部声明对应的 TDD 循环编号与行为描述，并标注所覆盖的 `@spec FR-xx`（或用例名以 `FR-xx` 开头），供 `npm run trace` 校验。
 - 测试代码同样禁止 `as` 断言；测试非法入参时用带说明的 `@ts-expect-error`，验证真实错误时用 `isAxiosError` 等类型守卫。
+- `tests/sdd-traceability.test.ts` 守护追溯校验脚本本身（含未定义编号、缺锚点、缺测试、缺矩阵行、缺 ADR、伪锚点等负向用例），不得删减。
 
 ## 8. 评审与迭代
 
-- 每完成一个循环，对照 `docs/PLAN.md` 做两段式评审：① 规格符合度 ② 代码质量（可读性 / DRY / YAGNI）；提交前核对 §2 规则（含注释、禁断言、中英双语提交备注）。
+- 每完成一个循环做三段式评审：① **规格符合度**（逐 ID 核对 `docs/SPEC.md` 与 `docs/TRACEABILITY.md`）
+  ② **决策守护**（核对 `docs/ADR/` 的专门写法是否被无意违反、源码锚点是否同步）
+  ③ **代码质量**（可读性 / DRY / YAGNI）；提交前核对 §2 全部规则（含注释与锚点、禁断言、中英双语提交备注及 ID、`npm run verify`）。
 - 评审问题按 Critical（阻断）/ Major / Minor 分级；Critical 必须修复后验证全绿才允许继续。
-- 新增特性时先扩充 `docs/DESIGN.md` 与 `docs/PLAN.md`，再开新 TDD 循环，并同步更新本文件。
+- 新增特性时先按 §2.5 修订 `docs/SPEC.md`（新增 ID）、对应 ADR、`docs/TRACEABILITY.md`、`docs/DESIGN.md` 与 `docs/PLAN.md`，再开新 TDD 循环，并同步更新本文件。

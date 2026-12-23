@@ -1,3 +1,6 @@
+// @spec FR-11
+// @spec FR-12
+// @spec FR-13
 import { isAxiosError } from 'axios';
 import { describe, expect, it } from 'vitest';
 import type { CsrfPluginOptions } from '../src/index';

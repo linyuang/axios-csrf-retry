@@ -1,3 +1,6 @@
+// @spec FR-08
+// @spec FR-09
+// @spec FR-13
 import { describe, expect, it } from 'vitest';
 import { createMockInstance, freshPlugin, makeResponseError } from './helpers';
 

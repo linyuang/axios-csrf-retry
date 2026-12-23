@@ -24,8 +24,9 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src tests",
+    "trace": "node scripts/check-traceability.mjs",
     "build": "tsup",
-    "verify": "npm run typecheck && npm run lint && npm test && npm run build"
+    "verify": "npm run typecheck && npm run lint && npm test && npm run build && npm run trace"
   },
   "keywords": [
     "axios",
@@ -38,6 +39,7 @@
     "axios": "^1.0.0"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
     "axios": "^1.7.0",
     "eslint": "^10.17.0",
     "tsup": "^8.4.0",

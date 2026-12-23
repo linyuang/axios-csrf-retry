@@ -1,3 +1,4 @@
+// @spec FR-14
 import { describe, expect, it } from 'vitest';
 import { createMockInstance, freshPlugin } from './helpers';
 
