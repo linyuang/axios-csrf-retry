@@ -1,0 +1,101 @@
+# AGENTS.md — 给参与本项目 AI Agent 的阅读与协作规范
+
+> 本文件是项目入口契约。任何 AI Agent 在修改本仓库代码前，必须先完整阅读本文件、
+> `docs/DESIGN.md`（立意与规格）与 `docs/PLAN.md`（实施计划）。
+
+## 1. 项目定位
+
+`axios-csrf-retry` 是一个 TypeScript 实现的 axios 插件，利用 axios 请求/响应拦截器完成：
+
+- CSRF token 的按需拉取与请求头注入；
+- CSRF 校验失效后的 token 刷新与失败请求重发；
+- 应用启动阶段直接设置 token，跳过首次探测请求。
+
+远端仓库：`https://github.com/linyuang/axios-csrf-retry`
+工作分支：`dev/csrf-plugin`（开发）→ `main`（稳定）。
+
+## 2. 必须遵守的工作流（TDD 铁律）
+
+1. **先立项，后写代码**：需求变更先更新 `docs/DESIGN.md` 与 `docs/PLAN.md`。
+2. **RED → GREEN → REFACTOR → Commit**，一个循环只解决一个行为：
+   - 先写描述期望行为的测试，运行 `npm test` 确认**失败原因是功能尚未实现**；
+   - 再写最少代码让测试转绿，不提前实现未测特性；
+   - 在测试保护下重构，重构后必须仍全绿；
+   - 每个循环独立提交，提交信息格式 `test(N): <行为>`。
+3. **测试前写出的业务代码一律删除**，从测试重新推导实现。
+4. **禁止**：先实现后补测试、只凑覆盖率的空测试、跳过 RED 直接提交、隐瞒失败。
+5. 提交前必须执行 `npm run verify`（`typecheck` + `test` + `build`）。
+
+## 3. 常用命令
+
+| 命令 | 作用 |
+|---|---|
+| `npm install` | 安装依赖（axios 同时为 peerDependency 与 devDependency） |
+| `npm test` | 运行 Vitest 全量测试（单次） |
+| `npm test tests/retry.test.ts` | 运行单个 TDD 循环测试 |
+| `npm run typecheck` | TypeScript strict 类型检查 |
+| `npm run build` | tsup 构建 ESM / CJS / `.d.ts` |
+| `npm run verify` | 提交前总校验 |
+
+## 4. 目录约定
+
+```
+src/index.ts                # 全部运行时实现（单文件，避免过早抽象）
+tests/*.test.ts             # 一个 TDD 循环对应一个测试文件
+docs/DESIGN.md              # 立意、API 契约、行为规约、已知限制
+docs/PLAN.md                # 可执行的 TDD 任务清单
+AGENTS.md                   # 本文件
+README.md                   # 面向人的使用说明
+```
+
+## 5. 公共 API 契约（不可随意破坏）
+
+```ts
+export interface CsrfPluginOptions {
+  axios: AxiosInstance;       // axios 实例或 axios 本身
+  csrfTokenApi: string;       // GET 地址
+  csrfInvalidStatus: number;  // CSRF 失效状态码
+  csrfInvalidMessage: string; // CSRF 失效 message（子串匹配）
+  allowRetry: boolean;        // 是否允许失败请求重发
+  tokenPath?: string;         // 从 response.data 取值的点路径，默认 'token'
+  tokenHeader?: string;       // 注入请求头名，默认 'X-CSRF-Token'
+  maxRetries?: number;        // 单请求最大重发次数，默认 1
+}
+
+export interface CsrfPluginHandle {
+  setToken(token: string): void;
+  getToken(): string | null;
+  eject(): void;
+}
+
+export function createCsrfPlugin(options: CsrfPluginOptions): CsrfPluginHandle;
+export function setCsrfToken(token: string): void;
+export default createCsrfPlugin;
+```
+
+## 6. 核心不变量（修改代码时逐条核对）
+
+1. **token 接口豁免**：`csrfTokenApi` 自身的请求绝不注入 token、绝不触发失效刷新/重发。
+2. **双条件判定**：只有 `status === csrfInvalidStatus` **AND** `data.message` 包含
+   `csrfInvalidMessage` 才判定为 CSRF 失效；任一不满足则原样 reject。
+3. **点路径提取**：`tokenPath` 按 `.` 分段在 `response.data` 上取值，数字段可作为数组下标；
+   结果必须是非空字符串，否则视为刷新失败。
+4. **single-flight**：并发失效请求共享同一个 token 刷新 Promise；刷新结束（成功或失败）后清空缓存。
+5. **防死循环**：单请求重发次数受 `maxRetries`（默认 1）限制；重发请求携带递增计数。
+6. **`allowRetry=false` 语义**：仍刷新 token 供后续请求使用，但当前失败请求原样 reject。
+7. **错误语义**：非 CSRF 错误、刷新失败、超出重试上限，一律以**原始错误** reject，不得包装掩盖。
+8. **不覆盖调用方显式头**：请求已有 `tokenHeader` 时不覆盖。
+9. **生命周期**：`eject()` 卸载两个拦截器；对同一 axios 实例重复安装时先卸载旧实例。
+10. **启动阶段设置**：`setCsrfToken(token)` 在创建插件前或后调用均生效，并同步到所有活跃实例。
+
+## 7. 测试约定
+
+- 使用 `axios.create({ adapter })` 自定义内存适配器，**禁止真实网络请求**。
+- 测试必须断言具体行为：请求次数、请求头、URL、method、返回数据、reject 的错误对象身份。
+- 每个测试文件顶部声明对应的 TDD 循环编号与行为描述。
+
+## 8. 评审与迭代
+
+- 每完成一个循环，对照 `docs/PLAN.md` 做两段式评审：① 规格符合度 ② 代码质量（可读性 / DRY / YAGNI）。
+- 评审问题按 Critical（阻断）/ Major / Minor 分级；Critical 必须修复后验证全绿才允许继续。
+- 新增特性时先扩充 `docs/DESIGN.md` 与 `docs/PLAN.md`，再开新 TDD 循环，并同步更新本文件。
