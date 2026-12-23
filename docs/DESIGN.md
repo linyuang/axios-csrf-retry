@@ -102,6 +102,7 @@ export default createCsrfPlugin;
 | 18 | SDD：双向追溯矩阵与自动校验（TDD） | `tests/sdd-traceability.test.ts`、`scripts/check-traceability.mjs` |
 | 19 | SDD：变更门禁与开发规则同步 | `AGENTS.md` §2.5 |
 | 20 | SDD：门禁防绕过与守护测试锚点对齐（评审驱动） | `tests/sdd-traceability.test.ts`、`scripts/check-traceability.mjs` |
+| 21 | SDD：内置项目级工程技能与头脑风暴默认策略 | `.workbuddy/skills/superpowers/`、`AGENTS.md` §2.6 |
 
 ## 8. 已知限制
 
