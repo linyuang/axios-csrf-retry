@@ -68,13 +68,13 @@ export default createCsrfPlugin;
 9. `FR-09` **错误语义**：非 CSRF 错误、token 刷新失败、超出重试上限，一律以**原始错误** reject，不掩盖业务错误。
 10. `FR-10` **生命周期**：`eject()` 卸载请求/响应拦截器并注销实例、忽略在途刷新结果（不再重发）；对同一 axios 实例重复 `createCsrfPlugin` 时先卸载旧实例（幂等）。
 11. `FR-11` **请求头覆盖语义**：首次注入不覆盖调用方显式设置的同名头；重发时以刷新后的 token 覆盖旧 token 头（否则必然复用失效 token），且克隆 headers 不污染原始错误对象。
-12. `FR-12` **token 接口豁免归一化**：按 `baseURL + url` 去掉 query/hash 后比较，兼容带查询参数、绝对 URL 与 baseURL 组合。
+12. `FR-12` **token 接口豁免归一化**：按 `baseURL + url` 去掉 query/hash 与末尾斜杠后比较，兼容带查询参数、绝对 URL 与 baseURL 组合。
 13. `FR-13` **入口配置校验**：`csrfTokenApi`、`csrfInvalidMessage` 为非空字符串，`csrfInvalidStatus` 为有限数字，`allowRetry` 为布尔，`tokenPath`/`tokenHeader` 为非空字符串，`maxRetries` 为非负安全整数；非法值抛出 `TypeError` 或 `RangeError`。
 14. `FR-14` **启动阶段 token 预设**：`setCsrfToken(token)` 在创建插件前或后调用均生效，并同步到所有活跃插件实例。
 
 ## 6. 架构与关键不变量
 
-- 核心实现集中在 `src/index.ts`（单文件，约 180 行），避免过早抽象。
+- 核心实现集中在 `src/index.ts`（单文件实现，行数随迭代增长，以源码为准），避免过早抽象。
 - 模块级 `globalToken` + `activeHandles: Set<CsrfPluginHandle>` 保证 `setCsrfToken` 在创建插件前后调用都生效；`getToken()` 返回全局最新 token。
 - 重试状态通过 config 上可枚举字符串键（`__csrfRetryCount` / `__csrfSkip`）传递：axios 1.x 全系列 `mergeConfig` 均保留 `Object.keys`，避免旧版（如 1.7.x）丢弃 Symbol 导致无限重发。
 - 测试使用 `axios.create({ adapter })` 自定义内存适配器，无真实网络依赖，可精确断言请求次数、头信息与错误对象。
@@ -101,6 +101,7 @@ export default createCsrfPlugin;
 | 17 | SDD：建立 ADR 决策记录与源码锚点 | `docs/ADR/`、`src/index.ts` |
 | 18 | SDD：双向追溯矩阵与自动校验（TDD） | `tests/sdd-traceability.test.ts`、`scripts/check-traceability.mjs` |
 | 19 | SDD：变更门禁与开发规则同步 | `AGENTS.md` §2.5 |
+| 20 | SDD：门禁防绕过与守护测试锚点对齐（评审驱动） | `tests/sdd-traceability.test.ts`、`scripts/check-traceability.mjs` |
 
 ## 8. 已知限制
 

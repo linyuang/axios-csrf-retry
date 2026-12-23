@@ -154,7 +154,7 @@ export default createCsrfPlugin;
 > 编号映射见 `docs/TRACEABILITY.md`；修改前按 §2.5 完成溯源，禁止静默回退专门写法。
 
 1. **token 接口豁免**：`csrfTokenApi` 自身的请求绝不注入 token、绝不触发失效刷新/重发；按
-   `baseURL + url` 去 query/hash 归一化比较，兼容带查询参数、绝对 URL 与 baseURL 组合。
+   `baseURL + url` 去 query/hash 与末尾斜杠归一化比较，兼容带查询参数、绝对 URL 与 baseURL 组合。
 2. **双条件判定**：只有 `status === csrfInvalidStatus` **AND** `data.message` 包含
    `csrfInvalidMessage` 才判定为 CSRF 失效；任一不满足则原样 reject。
 3. **点路径提取**：`tokenPath` 按 `.` 分段在 `response.data` 上取值，数字段可作为数组下标；
@@ -178,7 +178,7 @@ export default createCsrfPlugin;
 - 测试必须断言具体行为：请求次数、请求头、URL、method、返回数据、reject 的错误对象身份。
 - 每个测试文件顶部声明对应的 TDD 循环编号与行为描述，并标注所覆盖的 `@spec FR-xx`（或用例名以 `FR-xx` 开头），供 `npm run trace` 校验。
 - 测试代码同样禁止 `as` 断言；测试非法入参时用带说明的 `@ts-expect-error`，验证真实错误时用 `isAxiosError` 等类型守卫。
-- `tests/sdd-traceability.test.ts` 守护追溯校验脚本本身（含未定义编号、缺锚点、缺测试、缺矩阵行、缺 ADR、伪锚点等负向用例），不得删减。
+- `tests/sdd-traceability.test.ts` 守护追溯校验脚本本身（含未定义编号、缺锚点、无 `it` 假覆盖、幽灵测试引用、路径穿越、守护测试漂移、伪锚点等负向用例），不得删减，发现新绕过口须先补 RED 用例再修复。
 
 ## 8. 评审与迭代
 
