@@ -72,6 +72,7 @@ export default createCsrfPlugin;
 - 重试状态通过 config 上可枚举字符串键（`__csrfRetryCount` / `__csrfSkip`）传递：axios 1.x 全系列 `mergeConfig` 均保留 `Object.keys`，避免旧版（如 1.7.x）丢弃 Symbol 导致无限重发。
 - 测试使用 `axios.create({ adapter })` 自定义内存适配器，无真实网络依赖，可精确断言请求次数、头信息与错误对象。
 - **类型安全规约**：ESLint 启用 `@typescript-eslint/consistent-type-assertions: ['error', { assertionStyle: 'never' }]`，`src/` 与 `tests/` 全面禁用 `as` / `<T>` 断言；通过类型守卫（`isRecord`、`isAxiosError`、`asserts`）、`in` 窄化、泛型、显式类型标注和 `satisfies` 完成类型推导。仅负向运行时校验测试可用带说明的 `@ts-expect-error`。
+- **可读性与规则沉淀规约**：源码必须包含文件头概述、导出 API 的 JSDoc 与关键逻辑的「为什么」注释；用户后续每项可泛化的纠正/补充须总结进 `AGENTS.md` 开发规则并同步相关文档。
 
 ## 7. 迭代路线（TDD 循环）
 
