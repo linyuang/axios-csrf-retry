@@ -92,7 +92,7 @@
 - 要做的：按 `docs/DESIGN.md` 与 `docs/PLAN.md` 逐条做规格符合度评审 + 代码质量评审；修复 Critical/Major 问题；`dev/csrf-plugin` 合并回 `main` 并推送到 GitHub。
 - 验证：`npm run verify` 全绿、`git status` 干净、`git log` 含完整 RED-GREEN 提交链。
 
-## 阶段 3：SDD 追溯体系（确保迭代有据可依）
+## 阶段 3：SDD 追溯体系（确保迭代有据可依；T16–T19 已完成）
 
 ### T16：抽取 SPEC 稳定 ID 与修正计划编号
 - 文件路径：`docs/SPEC.md`、`docs/DESIGN.md`、`docs/PLAN.md`

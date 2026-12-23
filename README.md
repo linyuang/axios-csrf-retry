@@ -61,10 +61,12 @@ const csrf = createCsrfPlugin({
 
 ```bash
 npm install
-npm run verify   # typecheck + lint + test + build
+npm run verify   # typecheck + lint + test + build + trace
 npm run lint     # 严格禁止 as / <T> 类型断言
+npm run trace    # 校验 SDD 需求追溯链（SPEC / ADR / 锚点 / 测试 / 矩阵）
 ```
 
 类型安全规则见 [AGENTS.md](./AGENTS.md) §2.1：禁止 `as` 强行断言，统一使用类型守卫、`in` 窄化、显式类型标注与 `satisfies`。
 
-协作规范见 [AGENTS.md](./AGENTS.md)，设计与计划见 [docs/](./docs/)。
+SDD 与协作：需求唯一事实源见 [docs/SPEC.md](./docs/SPEC.md)，专门写法的决策依据见 [docs/ADR/](./docs/ADR/)，
+双向追溯矩阵见 [docs/TRACEABILITY.md](./docs/TRACEABILITY.md)；参与开发前请先读 [AGENTS.md](./AGENTS.md)（含 §2.5 变更门禁）。立意与计划见 [docs/DESIGN.md](./docs/DESIGN.md)、[docs/PLAN.md](./docs/PLAN.md)。

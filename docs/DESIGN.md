@@ -97,6 +97,10 @@ export default createCsrfPlugin;
 | 9 | 迭代：`eject` 忽略在途刷新、并发失败与双条件反向用例 | `iteration-lifecycle.test.ts` |
 | 10 | 终审修订：`allowRetry=false` + `maxRetries=0` 边界、axios 校验、并发错误身份 | `iteration-final.test.ts` |
 | 11 | 类型安全迭代：启用 ESLint 禁断言规则，清零全部 `as` | `npm run lint` + 全量测试 |
+| 16 | SDD：抽取 `FR-xx` / `OUT-xx` / `DEC-xx` 稳定编号 | `docs/SPEC.md` |
+| 17 | SDD：建立 ADR 决策记录与源码锚点 | `docs/ADR/`、`src/index.ts` |
+| 18 | SDD：双向追溯矩阵与自动校验（TDD） | `tests/sdd-traceability.test.ts`、`scripts/check-traceability.mjs` |
+| 19 | SDD：变更门禁与开发规则同步 | `AGENTS.md` §2.5 |
 
 ## 8. 已知限制
 
