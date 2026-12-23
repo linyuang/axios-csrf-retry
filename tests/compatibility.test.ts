@@ -1,3 +1,4 @@
+// @spec FR-07
 import axios, { type InternalAxiosRequestConfig } from 'axios';
 import { describe, expect, it } from 'vitest';
 import { freshPlugin, getHeader, makeResponseError } from './helpers';
