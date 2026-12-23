@@ -69,6 +69,11 @@
 - 要做的：启用 `@typescript-eslint/consistent-type-assertions: ['error', { assertionStyle: 'never' }]` 并接入 `verify`；先跑 `npm run lint` 确认 RED（19 处断言报错）；用 `isRecord` / `isAxiosError` / `in` 窄化 / `asserts` / 显式类型标注替代 `src/` 全部 9 处，用 `withoutSymbolKeys` / `Partial<CsrfPluginOptions>` / `@ts-expect-error` 替代 `tests/` 全部 10 处；同步开发规则。
 - 验证：`npm run verify`（typecheck + lint + test + build）全绿，`grep -rnE '\bas\b' src tests` 无输出；提交 `refactor(types): forbid type assertions and replace with type guards`。
 
+### 任务 11：可读性与规则沉淀（用户补充）
+- 文件路径：`src/index.ts`、`AGENTS.md`、`docs/DESIGN.md`
+- 要做的：补充文件头流程说明、导出接口/函数 JSDoc 与关键逻辑「为什么」注释；在 `AGENTS.md` 新增 §2.2 代码注释规则与 §2.3 规则沉淀机制。
+- 验证：`npm run verify` 全绿，行为不变；提交 `docs: add readability comments and rule accumulation policy`。
+
 ## 阶段 2：文档、评审与收尾
 
 ### 任务 10：参与人文档与构建校验
