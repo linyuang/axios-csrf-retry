@@ -45,6 +45,7 @@ export interface CsrfPluginHandle {
 
 export function createCsrfPlugin(options: CsrfPluginOptions): CsrfPluginHandle;
 export function setCsrfToken(token: string): void; // 全局/启动阶段设置 token
+export function getToken(): string | null;         // 读取全局最新 token
 export default createCsrfPlugin;
 ```
 
@@ -84,6 +85,7 @@ export default createCsrfPlugin;
 | 7 | 迭代：兼容 axios 1.7.x `mergeConfig` 丢弃 Symbol | `compatibility.test.ts` |
 | 8 | 迭代：URL 归一化豁免、入口配置校验、headers 克隆 | `iteration-hardening.test.ts` |
 | 9 | 迭代：`eject` 忽略在途刷新、并发失败与双条件反向用例 | `iteration-lifecycle.test.ts` |
+| 10 | 终审修订：`allowRetry=false` + `maxRetries=0` 边界、axios 校验、并发错误身份 | `iteration-final.test.ts` |
 
 ## 8. 已知限制
 

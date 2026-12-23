@@ -59,6 +59,11 @@
 - 要做的：写测试——`eject()` 后忽略在途刷新结果；并发刷新失败共享一次拉取且后续可恢复；`allowRetry=false` 刷新失败原错误 reject；message 匹配但 status 不符不刷新。
 - 验证：`npm test tests/iteration-lifecycle.test.ts` 先 RED，实现后全绿；提交 `test(9)`。
 
+### 任务 9.5：终审 Minor 修订
+- 文件路径：`tests/iteration-final.test.ts`、`src/index.ts`、`docs/DESIGN.md`
+- 要做的：`allowRetry=false` 且 `maxRetries=0` 时仍刷新 token；校验 `options.axios` 抛 `TypeError`；并发失败断言原始错误身份；补齐 `getToken()` API 契约。
+- 验证：`npm test tests/iteration-final.test.ts` 先 RED，修复后 `npm run verify` 全绿；提交 `test(10)`。
+
 ## 阶段 2：文档、评审与收尾
 
 ### 任务 10：参与人文档与构建校验

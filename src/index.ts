@@ -46,6 +46,10 @@ function assertToken(token: unknown): asserts token is string {
 }
 
 function validateOptions(options: CsrfPluginOptions): void {
+  if (typeof options?.axios?.interceptors?.request?.use !== 'function' ||
+      typeof options.axios.interceptors.response?.use !== 'function') {
+    throw new TypeError('axios must be an AxiosInstance');
+  }
   assertNonEmptyString(options.csrfTokenApi, 'csrfTokenApi');
   assertNonEmptyString(options.csrfInvalidMessage, 'csrfInvalidMessage');
   if (typeof options.csrfInvalidStatus !== 'number' || !Number.isFinite(options.csrfInvalidStatus)) {
@@ -154,14 +158,15 @@ export function createCsrfPlugin(options: CsrfPluginOptions): CsrfPluginHandle {
     if (!isCsrfError(error, options)) return Promise.reject(error);
 
     const retries = config[RETRY_KEY] ?? 0;
-    if (retries < (options.maxRetries ?? 1)) {
+    const canRetry = options.allowRetry && retries < (options.maxRetries ?? 1);
+    if (!options.allowRetry || canRetry) {
       try {
         await refreshToken();
       } catch {
         return Promise.reject(error);
       }
       if (disposed) return Promise.reject(error);
-      if (options.allowRetry) {
+      if (canRetry) {
         const retryConfig = applyHeader(
           { ...config, [RETRY_KEY]: retries + 1 } as CsrfRequestConfig,
           tokenHeader,
