@@ -69,4 +69,5 @@ npm run trace    # 校验 SDD 需求追溯链（SPEC / ADR / 锚点 / 测试 / �
 类型安全规则见 [AGENTS.md](./AGENTS.md) §2.1：禁止 `as` 强行断言，统一使用类型守卫、`in` 窄化、显式类型标注与 `satisfies`。
 
 SDD 与协作：需求唯一事实源见 [docs/SPEC.md](./docs/SPEC.md)，专门写法的决策依据见 [docs/ADR/](./docs/ADR/)，
-双向追溯矩阵见 [docs/TRACEABILITY.md](./docs/TRACEABILITY.md)；参与开发前请先读 [AGENTS.md](./AGENTS.md)（含 §2.5 变更门禁）。立意与计划见 [docs/DESIGN.md](./docs/DESIGN.md)、[docs/PLAN.md](./docs/PLAN.md)。
+双向追溯矩阵见 [docs/TRACEABILITY.md](./docs/TRACEABILITY.md)；参与开发前请先读 [AGENTS.md](./AGENTS.md)（含 §2.5 变更门禁与 §2.6 头脑风暴默认策略）。
+仓库自带项目级工程方法论技能 `.workbuddy/skills/superpowers/`，以本仓库为工作区打开即可自动加载，无需本地安装。立意与计划见 [docs/DESIGN.md](./docs/DESIGN.md)、[docs/PLAN.md](./docs/PLAN.md)。

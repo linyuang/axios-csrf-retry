@@ -118,3 +118,8 @@
 - 文件路径：`scripts/check-traceability.mjs`、`tests/sdd-traceability.test.ts`、`src/index.ts`、`docs/PLAN.md`
 - 要做的：先写测试暴露五个绕过口（伪锚点、无 `it` 假覆盖、矩阵幽灵测试引用、`@guard` 路径穿越、SPEC 守护测试漂移）确认 RED；再收紧注释行锚点提取、真实 `it` 用例与文件存在性校验、SPEC/ADR/源码守护测试对齐；补齐 `DEC-05` 与 `DEC-09` 缺失的 `@guard`；修正文档漂移。
 - 验证：`npm test tests/sdd-traceability.test.ts` 先 RED（5 项失败），修复后 15/15 GREEN 且 `npm run verify` 全绿；提交 `test(20): harden sdd traceability gate | 加固 SDD 追溯门禁防绕过`。
+
+### T21：内置项目级工程技能与头脑风暴默认策略（用户补充；规则类）
+- 文件路径：`.workbuddy/skills/superpowers/`、`AGENTS.md` §2.6、`README.md`
+- 要做的：将 superpowers 方法论技能复制为项目级技能随仓库分发（不含本机安装元数据）；在 `AGENTS.md` 新增 §2.6 引用说明，明确「新增需求默认先头脑风暴、用户可一句话跳过；明确规格的小改动直接走 TDD」。
+- 验证：`npm run verify` 全绿；提交 `chore(sdd): bundle project-level superpowers skill | 内置项目级工程方法论技能并明确头脑风暴默认策略`。
