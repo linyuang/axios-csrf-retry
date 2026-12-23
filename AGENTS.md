@@ -70,23 +70,30 @@ export interface CsrfPluginHandle {
 
 export function createCsrfPlugin(options: CsrfPluginOptions): CsrfPluginHandle;
 export function setCsrfToken(token: string): void;
+export function getToken(): string | null;
 export default createCsrfPlugin;
 ```
 
 ## 6. 核心不变量（修改代码时逐条核对）
 
-1. **token 接口豁免**：`csrfTokenApi` 自身的请求绝不注入 token、绝不触发失效刷新/重发。
+1. **token 接口豁免**：`csrfTokenApi` 自身的请求绝不注入 token、绝不触发失效刷新/重发；按
+   `baseURL + url` 去 query/hash 归一化比较，兼容带查询参数、绝对 URL 与 baseURL 组合。
 2. **双条件判定**：只有 `status === csrfInvalidStatus` **AND** `data.message` 包含
    `csrfInvalidMessage` 才判定为 CSRF 失效；任一不满足则原样 reject。
 3. **点路径提取**：`tokenPath` 按 `.` 分段在 `response.data` 上取值，数字段可作为数组下标；
    结果必须是非空字符串，否则视为刷新失败。
 4. **single-flight**：并发失效请求共享同一个 token 刷新 Promise；刷新结束（成功或失败）后清空缓存。
-5. **防死循环**：单请求重发次数受 `maxRetries`（默认 1）限制；重发请求携带递增计数。
+5. **防死循环**：单请求重发次数受 `maxRetries`（默认 1）限制；计数通过可枚举字符串键
+   `__csrfRetryCount` / `__csrfSkip` 传递，**禁止改回 Symbol**（axios 1.7.x 的 mergeConfig 会丢弃 Symbol）。
 6. **`allowRetry=false` 语义**：仍刷新 token 供后续请求使用，但当前失败请求原样 reject。
 7. **错误语义**：非 CSRF 错误、刷新失败、超出重试上限，一律以**原始错误** reject，不得包装掩盖。
-8. **不覆盖调用方显式头**：请求已有 `tokenHeader` 时不覆盖。
-9. **生命周期**：`eject()` 卸载两个拦截器；对同一 axios 实例重复安装时先卸载旧实例。
+8. **请求头语义**：首次注入不覆盖调用方显式设置的同名头；重发时克隆 headers 并以新 token 覆盖旧头，
+   不得污染原始 `error.config.headers`。
+9. **生命周期**：`eject()` 卸载两个拦截器、忽略在途刷新结果（不再重发）；对同一 axios 实例重复安装时先卸载旧实例。
 10. **启动阶段设置**：`setCsrfToken(token)` 在创建插件前或后调用均生效，并同步到所有活跃实例。
+11. **入口校验**：非法配置（空串、NaN/Infinity、负数或非整数 maxRetries、非布尔 allowRetry）必须抛错。
+12. **配置校验范围**：`options.axios` 必须提供 `interceptors.request.use` 与 `interceptors.response.use`，否则抛 `TypeError`。
+13. **测试要求**：每个循环先 RED 后 GREEN；`tests/compatibility.test.ts` 守护 Symbol 丢弃回归；错误断言优先用身份 `toBe`。
 
 ## 7. 测试约定
 
