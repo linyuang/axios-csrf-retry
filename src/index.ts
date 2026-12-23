@@ -1,4 +1,4 @@
-import { AxiosHeaders, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios';
+import { AxiosHeaders, type AxiosInstance, type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios';
 
 export interface CsrfPluginOptions {
   axios: AxiosInstance;
@@ -45,6 +45,21 @@ function setHeaderIfAbsent(
   config.headers = headers;
 }
 
+function extractByPath(data: unknown, path: string): unknown {
+  return path.split('.').reduce<unknown>((current, key) => {
+    if (current === null || current === undefined) return undefined;
+    if (typeof current !== 'object') return undefined;
+    return (current as Record<string, unknown>)[key];
+  }, data);
+}
+
+function isCsrfError(error: unknown, options: CsrfPluginOptions): boolean {
+  const response = (error as { response?: { status?: number; data?: unknown } } | null)?.response;
+  if (!response || response.status !== options.csrfInvalidStatus) return false;
+  const message = (response.data as { message?: unknown } | null)?.message;
+  return typeof message === 'string' && message.includes(options.csrfInvalidMessage);
+}
+
 export function getToken(): string | null {
   return initialToken;
 }
@@ -59,13 +74,44 @@ export function setCsrfToken(token: string): void {
 
 export function createCsrfPlugin(options: CsrfPluginOptions): CsrfPluginHandle {
   let token: string | null = initialToken;
+  let refreshPromise: Promise<string> | null = null;
   const tokenHeader = options.tokenHeader ?? 'X-CSRF-Token';
+  const tokenPath = options.tokenPath ?? 'token';
+
+  function refreshToken(): Promise<string> {
+    if (refreshPromise) return refreshPromise;
+    refreshPromise = (async () => {
+      const config = { [SKIP]: true } as AxiosRequestConfig & { [SKIP]?: boolean };
+      const response = await options.axios.get(options.csrfTokenApi, config);
+      const value = extractByPath(response.data, tokenPath);
+      assertToken(value);
+      token = value;
+      return value;
+    })().finally(() => {
+      refreshPromise = null;
+    });
+    return refreshPromise;
+  }
 
   const requestId = options.axios.interceptors.request.use((config) => {
     const current = config as CsrfRequestConfig;
     if (current[SKIP] === true || current.url === options.csrfTokenApi) return current;
     if (token !== null) setHeaderIfAbsent(current, tokenHeader, token);
     return current;
+  });
+
+  const responseId = options.axios.interceptors.response.use(undefined, async (error) => {
+    const config = (error as { config?: CsrfRequestConfig } | null)?.config;
+    if (!config || config[SKIP] === true || config.url === options.csrfTokenApi) {
+      return Promise.reject(error);
+    }
+    if (!isCsrfError(error, options)) return Promise.reject(error);
+    try {
+      await refreshToken();
+    } catch {
+      return Promise.reject(error);
+    }
+    return Promise.reject(error);
   });
 
   const handle: CsrfPluginHandle = {
@@ -78,6 +124,7 @@ export function createCsrfPlugin(options: CsrfPluginOptions): CsrfPluginHandle {
     },
     eject(): void {
       options.axios.interceptors.request.eject(requestId);
+      options.axios.interceptors.response.eject(responseId);
       activeHandles.delete(handle);
     },
   };
