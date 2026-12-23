@@ -17,12 +17,13 @@ export interface CsrfPluginHandle {
   eject(): void;
 }
 
-const SKIP = Symbol('csrfSkip');
-const RETRY_COUNT = Symbol('csrfRetryCount');
+// 使用可枚举字符串键：axios 1.x 全系列的 mergeConfig 均保留 Object.keys
+const SKIP_KEY = '__csrfSkip';
+const RETRY_KEY = '__csrfRetryCount';
 
 type CsrfRequestConfig = InternalAxiosRequestConfig & {
-  [SKIP]?: boolean;
-  [RETRY_COUNT]?: number;
+  [SKIP_KEY]?: boolean;
+  [RETRY_KEY]?: number;
 };
 
 let initialToken: string | null = null;
@@ -83,7 +84,7 @@ export function createCsrfPlugin(options: CsrfPluginOptions): CsrfPluginHandle {
   function refreshToken(): Promise<string> {
     if (refreshPromise) return refreshPromise;
     refreshPromise = (async () => {
-      const config = { [SKIP]: true } as AxiosRequestConfig & { [SKIP]?: boolean };
+      const config = { [SKIP_KEY]: true } as AxiosRequestConfig & { [SKIP_KEY]?: boolean };
       const response = await options.axios.get(options.csrfTokenApi, config);
       const value = extractByPath(response.data, tokenPath);
       assertToken(value);
@@ -97,18 +98,18 @@ export function createCsrfPlugin(options: CsrfPluginOptions): CsrfPluginHandle {
 
   const requestId = options.axios.interceptors.request.use((config) => {
     const current = config as CsrfRequestConfig;
-    if (current[SKIP] === true || current.url === options.csrfTokenApi) return current;
+    if (current[SKIP_KEY] === true || current.url === options.csrfTokenApi) return current;
     if (token !== null) setHeaderIfAbsent(current, tokenHeader, token);
     return current;
   });
 
   const responseId = options.axios.interceptors.response.use(undefined, async (error) => {
     const config = (error as { config?: CsrfRequestConfig } | null)?.config;
-    if (!config || config[SKIP] === true || config.url === options.csrfTokenApi) {
+    if (!config || config[SKIP_KEY] === true || config.url === options.csrfTokenApi) {
       return Promise.reject(error);
     }
     if (!isCsrfError(error, options)) return Promise.reject(error);
-    const retries = config[RETRY_COUNT] ?? 0;
+    const retries = config[RETRY_KEY] ?? 0;
     if (retries < (options.maxRetries ?? 1)) {
       try {
         await refreshToken();
@@ -116,7 +117,7 @@ export function createCsrfPlugin(options: CsrfPluginOptions): CsrfPluginHandle {
         return Promise.reject(error);
       }
       if (options.allowRetry) {
-        const retryConfig = { ...config, [RETRY_COUNT]: retries + 1 } as CsrfRequestConfig;
+        const retryConfig = { ...config, [RETRY_KEY]: retries + 1 } as CsrfRequestConfig;
         const headers = AxiosHeaders.from(retryConfig.headers);
         headers.set(tokenHeader, token as string);
         retryConfig.headers = headers;
