@@ -121,6 +121,7 @@ export function createCsrfPlugin(options: CsrfPluginOptions): CsrfPluginHandle {
   validateOptions(options);
   installed.get(options.axios)?.eject();
   let token: string | null = globalToken;
+  let disposed = false;
   let refreshPromise: Promise<string> | null = null;
   const tokenHeader = options.tokenHeader ?? 'X-CSRF-Token';
   const tokenPath = options.tokenPath ?? 'token';
@@ -159,6 +160,7 @@ export function createCsrfPlugin(options: CsrfPluginOptions): CsrfPluginHandle {
       } catch {
         return Promise.reject(error);
       }
+      if (disposed) return Promise.reject(error);
       if (options.allowRetry) {
         const retryConfig = applyHeader(
           { ...config, [RETRY_KEY]: retries + 1 } as CsrfRequestConfig,
@@ -181,6 +183,7 @@ export function createCsrfPlugin(options: CsrfPluginOptions): CsrfPluginHandle {
       return token;
     },
     eject(): void {
+      disposed = true;
       options.axios.interceptors.request.eject(requestId);
       options.axios.interceptors.response.eject(responseId);
       if (installed.get(options.axios) === handle) installed.delete(options.axios);
